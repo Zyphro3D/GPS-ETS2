@@ -11,7 +11,6 @@ import math
 import os
 import re
 import socket
-import subprocess
 import threading
 import sys
 import gzip
@@ -398,9 +397,40 @@ class Demo:
 GAME_EXE = {"eurotrucks2.exe": "ets2", "amtrucks.exe": "ats"}
 
 
+def programmes():
+    """noms (en minuscules) des programmes lancés, lus directement dans Windows ; vide ailleurs. Pas tasklist : son texte dépend de la
+    langue de Windows (espace insécable des tailles en français), sa lecture échouait et la carte n'était jamais choisie (0.7.0)."""
+    if os.name != "nt":
+        return set()
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Entree(ctypes.Structure):  # PROCESSENTRY32W
+        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("pid", w.DWORD), ("heap", ctypes.c_size_t), ("module", w.DWORD),
+                    ("threads", w.DWORD), ("parent", w.DWORD), ("pri", w.LONG), ("flags", w.DWORD), ("exe", w.WCHAR * 260)]
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateToolhelp32Snapshot.restype = w.HANDLE
+    k.CreateToolhelp32Snapshot.argtypes = (w.DWORD, w.DWORD)
+    k.Process32FirstW.argtypes = k.Process32NextW.argtypes = (w.HANDLE, ctypes.POINTER(Entree))
+    k.CloseHandle.argtypes = (w.HANDLE,)
+    h = k.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
+    if h in (None, w.HANDLE(-1).value):
+        raise OSError(f"liste des programmes illisible (code {ctypes.get_last_error()})")
+    try:
+        e, noms = Entree(), set()
+        e.dwSize = ctypes.sizeof(e)
+        ok = k.Process32FirstW(h, ctypes.byref(e))
+        while ok:
+            noms.add(e.exe.lower())
+            ok = k.Process32NextW(h, ctypes.byref(e))
+        return noms
+    finally:
+        k.CloseHandle(h)
+
+
 class Maps:
     """une carte par jeu ({jeu: chemin}) ; celle du jeu lancé, chargée à la première demande.
-    Le plugin ne dit pas quel jeu tourne : on regarde les processus (tasklist, toutes les 10 s).
+    Le plugin ne dit pas quel jeu tourne : on regarde les programmes lancés, toutes les 10 s.
     shortcut: lire game_id dans le plugin quand on retouchera la DLL."""
 
     def __init__(self, paths):
@@ -420,11 +450,10 @@ class Maps:
         if time.time() - self.t > 10:
             self.t = time.time()
             try:
-                out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=5,
-                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.lower()
-                self.game = next((g for exe, g in GAME_EXE.items() if f'"{exe}"' in out), self.game)
-            except (OSError, subprocess.SubprocessError):
-                pass
+                noms = programmes()
+                self.game = next((g for exe, g in GAME_EXE.items() if exe in noms and g in self.paths), self.game)
+            except OSError as e:
+                print(f"jeu lancé non reconnu : {e}", flush=True)
         return self.game
 
     def get(self):

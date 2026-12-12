@@ -307,6 +307,28 @@ class NoGameTest(unittest.TestCase):
             srv.server_close()
 
 
+class JeuLanceTest(unittest.TestCase):
+    """deux jeux installés : la carte suit celui qui tourne (0.7.0 : jamais reconnu sur un Windows en français)."""
+
+    def test_deux_cartes(self):
+        import server
+        self.addCleanup(setattr, server, "programmes", server.programmes)
+        with tempfile.TemporaryDirectory() as d:
+            paths = {}
+            for g in ("ets2", "ats"):
+                paths[g] = os.path.join(d, g)
+                open(paths[g], "w").close()
+            for noms, attendu in (({"amtrucks.exe", "café.exe"}, "ats"), ({"eurotrucks2.exe"}, "ets2"), ({"explorer.exe"}, None)):
+                server.programmes = lambda noms=noms: noms
+                self.assertEqual(server.Maps(paths).running(), attendu)
+
+            def rate():
+                raise OSError("refusé")
+            m = server.Maps(paths)
+            m.game, server.programmes = "ats", rate
+            self.assertEqual(m.running(), "ats", "liste illisible : dernier jeu connu gardé")
+
+
 class AffichageTest(unittest.TestCase):
     """choix d'affichage faits sur la page du PC."""
 

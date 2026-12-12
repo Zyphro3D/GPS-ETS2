@@ -1,5 +1,9 @@
 # Versions
 
+## 0.7.1
+
+- Carte et itinéraire affichés quand ETS2 et ATS sont installés tous les deux (le jeu lancé n'était pas reconnu sur un Windows en français)
+
 ## 0.7.0
 
 - Guidage sur téléphone et tablette, relié directement au PC par le Wi-Fi
