@@ -64,7 +64,7 @@ def choose_port(bind="127.0.0.1"):
                 open(keep, "w").write(str(p))
             return p
     return PORT
-MAP_FORMAT = 5  # à monter quand build_map change ce qu'il écrit : la carte est refaite chez le joueur
+MAP_FORMAT = 6  # à monter quand build_map change ce qu'il écrit : la carte est refaite chez le joueur
 GAMES = {"ets2": ("Euro Truck Simulator 2", "eurotrucks2.exe"), "ats": ("American Truck Simulator", "amtrucks.exe")}
 
 

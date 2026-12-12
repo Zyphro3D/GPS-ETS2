@@ -1,5 +1,9 @@
 # Versions
 
+## 0.7.2
+
+- Régions des DLC Road to the Black Sea et West Balkans affichées chez ceux qui les possèdent (la carte est refaite au premier lancement)
+
 ## 0.7.1
 
 - Carte et itinéraire affichés quand ETS2 et ATS sont installés tous les deux (le jeu lancé n'était pas reconnu sur un Windows en français)

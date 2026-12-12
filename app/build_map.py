@@ -278,8 +278,7 @@ def build(game):
 
     table = dlc_guards.ATS if region == 'usa' else dlc_guards.ETS2
     owned = {os.path.basename(p)[:-4] for p in glob.glob(os.path.join(game, 'dlc_*.scs'))}
-    allowed = {g for g, name in table.items()
-               if g == 0 or all(('dlc_' + part.removeprefix('dlc_')) in owned for part in name.split('_and_'))}
+    allowed = dlc_guards.allowed(table, owned)
     print(f'régions de carte possédées : {sorted(table[g] for g in allowed if g)}')
 
     looks, descs, cities = road_classes(fs), prefab_descs(fs), city_names(fs)
