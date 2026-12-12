@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(ROOT, "app"))
 import hashfs as H  # noqa: E402
 import launcher as L  # noqa: E402
 import mods  # noqa: E402
+import server  # noqa: E402
 
 DEBUT = "00:00:01.0 : [fs] device C:/Jeu/base.scs mounted to scs pool.\n00:00:05.2 : [zipfs] a.scs: Created, 5 entries\n"
 PROFIL = "00:00:18.9 : New profile selected: 'X'\n"
@@ -57,6 +58,14 @@ class JournalTest(unittest.TestCase):
         t = DEBUT + PROFIL + monte("C:/a.scs") + FIN
         self.assertEqual(self.lire(t + PROFIL), ["C:/a.scs"], "montage en cours : ancienne liste gardée")
         self.assertEqual(self.lire(t + PROFIL + "x : Loading save. Type: 0\n"), [], "profil sans mod")
+
+
+class HomedirTest(unittest.TestCase):
+    def test_option(self):
+        d = os.path.abspath("/Mes Mods")
+        self.assertEqual(mods.homedir(["eurotrucks2.exe", "-nointro", "-homedir", d]), d)
+        for a in (["x.exe"], ["x.exe", "-homedir"], ["x.exe", "-homedir", "relatif"], []):
+            self.assertIsNone(mods.homedir(a))
 
 
 class ArchivesTest(unittest.TestCase):
@@ -138,6 +147,7 @@ class SuiviTest(unittest.TestCase):
             self.addCleanup(setattr, m, n, getattr(m, n))
             setattr(m, n, v)
         self.faites, self.rate = [], False
+        L.JOURNAUX.clear()
         os.makedirs(os.path.join(self.d, mods.DOSSIERS["ets2"]))
         self.mod = os.path.join(self.d, "carte.scs")
         zippe(self.mod, {"map/europe/s.base": b""})
@@ -166,6 +176,24 @@ class SuiviTest(unittest.TestCase):
         L.suivre_mods(self.h, self, vus)
         self.assertEqual(len(self.faites), 1)
         self.assertEqual(L.mods_connus("ets2"), [self.mod])
+
+    def test_homedir(self):
+        """jeu lancé avec -homedir : son journal n'est pas dans Documents ; le dossier reste connu une fois le jeu fermé."""
+        ailleurs = os.path.join(self.d, "E")
+        os.makedirs(os.path.join(ailleurs, mods.DOSSIERS["ets2"]))
+        self.journal(DEBUT + PROFIL + FIN)
+        with open(mods.journal("ets2", ailleurs), "w", encoding="utf-8") as f:
+            f.write(DEBUT + PROFIL + monte(self.mod) + FIN)
+        self.assertEqual(L.mods_connus("ets2"), [])
+        for n in ("programmes", "arguments"):
+            self.addCleanup(setattr, server, n, getattr(server, n))
+        server.programmes = lambda: {"eurotrucks2.exe": 42}
+        server.arguments = lambda pid: ["eurotrucks2.exe", "-homedir", ailleurs]
+        self.assertEqual(L.mods_connus("ets2"), [self.mod])
+        server.programmes = lambda: {}
+        self.assertEqual(L.mods_connus("ets2"), [self.mod])
+        server.programmes, server.arguments = lambda: {"eurotrucks2.exe": 42}, lambda pid: ["eurotrucks2.exe"]
+        self.assertEqual(L.mods_connus("ets2"), [], "option retirée : retour à Documents")
 
     def test_echec_avec_mods(self):
         self.rate = True
@@ -232,9 +260,21 @@ class ChaineTest(unittest.TestCase):
     def test_echec_apres_une_carte_reussie(self):
         self.faire()
         p = os.path.join(self.d, "piege.scs")
-        zippe(p, {"map/x": b"", "def/ferry/connection/a.sii": b"SiiNunit { ferry_connection : .a.b { } }"})
-        with zipfile.ZipFile(p, "a", zipfile.ZIP_BZIP2) as z:  # compression non gérée : la construction s'arrête
-            z.writestr("def/ferry/connection/b.sii", b"x")
+        zippe(p, {"map/x": b""})
+        with zipfile.ZipFile(p, "a", zipfile.ZIP_BZIP2) as z:  # compression non gérée : le fichier du jeu sert à la place
+            z.writestr("map/europe/sec+0000+0000.base", b"x")
+        x, e = self.faire(p)
+        self.assertEqual((x, e["mods_echec"]), (400, False))
+        sys_exe, L.sys.executable = L.sys.executable, "/bin/false"  # construction impossible avec le mod
+        self.addCleanup(setattr, L.sys, "executable", sys_exe)
+        vrai = L.ensure_map
+        self.addCleanup(setattr, L, "ensure_map", vrai)
+
+        def ensure(g, d, suivi, m):
+            L.sys.executable = "/bin/false" if m else sys_exe
+            return vrai(g, d, suivi, m)
+        L.ensure_map = ensure
+        zippe(p, {"map/autre": b"plus long"})
         x, e = self.faire(p)
         self.assertEqual((x, e["mods_echec"], e["etat"]), (400, True, "prete"))
 

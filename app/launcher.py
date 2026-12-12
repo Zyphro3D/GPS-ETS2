@@ -229,21 +229,42 @@ class Hooks:
         return self.updater.action(act)
 
 
+JOURNAUX = {}  # {jeu: (empreinte du journal, mods lus)} : relu seulement s'il a changé
+
+
 def mods_connus(g):
-    """derniers mods actifs vus dans le journal du jeu, gardés d'un lancement à l'autre (le journal est vidé quand le jeu démarre)."""
+    """derniers mods actifs vus dans le journal du jeu. Gardés d'un lancement à l'autre avec le dossier -homedir du joueur :
+    le journal est vidé quand le jeu démarre, et l'option ne se lit que pendant qu'il tourne."""
     import mods
+    import server
     keep = os.path.join(DATA, f"mods_{g}.json")
     try:
         with open(keep, encoding="utf-8") as f:
-            old = [str(x) for x in json.load(f)]
-    except (OSError, ValueError, TypeError):
-        old = []
-    now = mods.actifs(g)
-    if now is None or now == old:
-        return old
-    with open(keep, "w", encoding="utf-8") as f:
-        json.dump(now, f)
-    return now
+            d = json.load(f)
+        old = {"homedir": d["homedir"], "mods": [str(x) for x in d["mods"]]}
+    except (OSError, ValueError, TypeError, KeyError):
+        old = {"homedir": None, "mods": []}
+    new = dict(old)
+    try:
+        pid = server.programmes().get(next(exe for exe, j in server.GAME_EXE.items() if j == g))
+        if pid:
+            new["homedir"] = mods.homedir(server.arguments(pid))
+    except OSError as e:
+        print(f"option -homedir non lue : {e}", flush=True)
+    log = mods.journal(g, new["homedir"])
+    try:
+        st = os.stat(log)
+        marque = (log, st.st_size, st.st_mtime_ns)
+        if JOURNAUX.get(g, (None,))[0] != marque:
+            JOURNAUX[g] = (marque, mods.actifs(g, new["homedir"]))
+        if JOURNAUX[g][1] is not None:
+            new["mods"] = JOURNAUX[g][1]
+    except OSError:  # jeu jamais lancé
+        pass
+    if new != old:
+        with open(keep, "w", encoding="utf-8") as f:
+            json.dump(new, f)
+    return new["mods"]
 
 
 def faire_carte(g, d, hooks, maps, actifs):

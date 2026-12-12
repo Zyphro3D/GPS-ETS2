@@ -335,11 +335,18 @@ class FileSystem:
 
     def __init__(self, paths, mods=()):
         self.archives = [Archive(p) for p in paths] + [ouvrir(p) for p in mods]
+        self.jeu = len(paths)
 
     def read(self, path):
-        for a in reversed(self.archives):
+        for i in range(len(self.archives) - 1, -1, -1):
+            a = self.archives[i]
             if a.has_file(path):
-                return a.read(path)
+                try:
+                    return a.read(path)
+                except (ValueError, OSError, struct.error, zlib.error) as e:
+                    if i < self.jeu:
+                        raise
+                    print(f'  fichier de mod illisible, ignoré : {path} ({e})')  # un mod abîmé ne prive pas de toute la carte
         raise FileNotFoundError(path)
 
     def listdir(self, path):

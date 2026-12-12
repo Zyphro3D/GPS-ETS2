@@ -24,10 +24,20 @@ def documents():
     return os.path.join(os.path.expanduser("~"), "Documents")
 
 
+def homedir(args):
+    """dossier choisi par l'option de lancement « -homedir E:/Mods » ; None sans elle (le jeu prend alors Documents)."""
+    for i, a in enumerate(args[:-1]):
+        if a.lower() == "-homedir" and os.path.isabs(args[i + 1]):
+            return args[i + 1]
+    return None
+
+
 def lire_journal(lignes):
     """chemins des mods montés pour le dernier profil ouvert, dans l'ordre ; None tant qu'aucun profil n'a été ouvert dans ce journal."""
     sur, cours = None, []
     for li in lignes:
+        if "mod" not in li and "save" not in li and "profile" not in li:  # journal de plusieurs Mo avec beaucoup de mods
+            continue
         m = MONTE.search(li)
         if m:
             cours.append(m.group(1))
@@ -38,11 +48,14 @@ def lire_journal(lignes):
     return sur
 
 
+def journal(jeu, docs=None):
+    return os.path.join(docs or documents(), DOSSIERS[jeu], "game.log.txt")
+
+
 def actifs(jeu, docs=None):
     """chemins des mods actifs du jeu, ou None si le journal ne le dit pas (jamais lancé, profil pas encore choisi)."""
-    p = os.path.join(docs or documents(), DOSSIERS[jeu], "game.log.txt")
     try:
-        with open(p, encoding="utf-8", errors="replace") as f:
+        with open(journal(jeu, docs), encoding="utf-8", errors="replace") as f:
             return lire_journal(f)
     except OSError:
         return None

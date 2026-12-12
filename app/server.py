@@ -398,10 +398,10 @@ GAME_EXE = {"eurotrucks2.exe": "ets2", "amtrucks.exe": "ats"}
 
 
 def programmes():
-    """noms (en minuscules) des programmes lancés, lus directement dans Windows ; vide ailleurs. Pas tasklist : son texte dépend de la
+    """programmes lancés, {nom en minuscules: numéro}, lus directement dans Windows ; vide ailleurs. Pas tasklist : son texte dépend de la
     langue de Windows (espace insécable des tailles en français), sa lecture échouait et la carte n'était jamais choisie (0.7.0)."""
     if os.name != "nt":
-        return set()
+        return {}
     import ctypes
     from ctypes import wintypes as w
 
@@ -417,15 +417,53 @@ def programmes():
     if h in (None, w.HANDLE(-1).value):
         raise OSError(f"liste des programmes illisible (code {ctypes.get_last_error()})")
     try:
-        e, noms = Entree(), set()
+        e, noms = Entree(), {}
         e.dwSize = ctypes.sizeof(e)
         ok = k.Process32FirstW(h, ctypes.byref(e))
         while ok:
-            noms.add(e.exe.lower())
+            noms[e.exe.lower()] = e.pid
             ok = k.Process32NextW(h, ctypes.byref(e))
         return noms
     finally:
         k.CloseHandle(h)
+
+
+def arguments(pid):
+    """arguments de la ligne de commande d'un programme Windows, lus sans ouvrir sa mémoire ; OSError si Windows refuse."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Texte(ctypes.Structure):  # UNICODE_STRING
+        _fields_ = [("taille", w.USHORT), ("max", w.USHORT), ("texte", ctypes.c_void_p)]
+    k, nt, sh = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("ntdll"), ctypes.WinDLL("shell32", use_last_error=True)
+    k.OpenProcess.restype, k.OpenProcess.argtypes = w.HANDLE, (w.DWORD, w.BOOL, w.DWORD)
+    k.CloseHandle.argtypes, k.LocalFree.argtypes = (w.HANDLE,), (ctypes.c_void_p,)
+    nt.NtQueryInformationProcess.argtypes = (w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.ULONG, ctypes.POINTER(w.ULONG))
+    nt.NtQueryInformationProcess.restype = ctypes.c_long
+    sh.CommandLineToArgvW.restype = ctypes.POINTER(w.LPWSTR)
+    sh.CommandLineToArgvW.argtypes = (w.LPCWSTR, ctypes.POINTER(ctypes.c_int))
+    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        raise OSError(f"programme {pid} illisible (code {ctypes.get_last_error()})")
+    try:
+        b, n = ctypes.create_string_buffer(1 << 17), w.ULONG()
+        r = nt.NtQueryInformationProcess(h, 60, b, len(b), ctypes.byref(n))  # ProcessCommandLineInformation
+        if r < 0:
+            raise OSError(f"ligne de commande illisible (code {r & 0xFFFFFFFF:08X})")
+        t = Texte.from_buffer(b)
+        ligne = ctypes.wstring_at(t.texte, t.taille // 2) if t.taille else ""
+    finally:
+        k.CloseHandle(h)
+    if not ligne:
+        return []
+    c = ctypes.c_int()
+    v = sh.CommandLineToArgvW(ligne, ctypes.byref(c))
+    if not v:
+        raise OSError("ligne de commande illisible")
+    try:
+        return [v[i] for i in range(c.value)]
+    finally:
+        k.LocalFree(v)
 
 
 class Maps:
