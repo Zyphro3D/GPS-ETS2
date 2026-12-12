@@ -465,6 +465,7 @@ class Maps:
                 try:
                     self.loaded[g] = Router(self.paths[g])
                     self.loaded[g].game = g
+                    self.loaded[g].faite = int(os.path.getmtime(self.paths[g]))  # le téléphone recharge son dessin quand la carte est refaite
                     print(f"carte {g} : {self.paths[g]}", flush=True)
                 except (OSError, ValueError, KeyError) as e:
                     print(f"carte {g} illisible ({e}) : guidage sans itinéraire", flush=True)
@@ -663,7 +664,7 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
                 m = to_view(source.read())
                 m["affichage"] = affichage.d
                 if router and m.get("ok"):
-                    m["game"] = router.game
+                    m["game"], m["carte"] = router.game, getattr(router, "faite", 0)
                     with lock:
                         router.update(m, time.time())
                 return self._json(m)

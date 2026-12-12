@@ -8,6 +8,7 @@ Le GPS tourne sur le PC du jeu. Le téléphone ouvre simplement une page web par
 
 - **Guidage** : itinéraire vers la livraison, prochaine manœuvre, distance, limite de vitesse, heure limite de livraison.
 - **Carte de ton jeu** : construite sur ton PC à partir de tes fichiers, avec les régions que tu possèdes.
+- **Cartes de mods** : ajoutées quand tu ouvres ton profil dans le jeu, une fois ZGPS lancé. Un mod protégé, illisible pour ZGPS, est signalé sur la page du PC.
 - **Réglages sur le PC** : guidage ou carte complète, lieux affichés (stations, aires, radars…). Le téléphone suit, sans bouton par-dessus le guidage.
 - **Connexion par QR code** : tu compares un code à 6 chiffres, puis tu cliques sur « Autoriser » sur le PC.
 - **Écran du téléphone gardé allumé** tant que la page est affichée.
@@ -31,7 +32,7 @@ La croix range la fenêtre près de l'horloge et le GPS continue. Pour l'arrête
 - Les mises à jour sont signées (Ed25519). Un paquet modifié est refusé, et rien ne s'installe sans un clic.
 - Seuls les appareils autorisés sur le PC voient le GPS. Les adresses extérieures au réseau local sont refusées.
 - La liaison avec le téléphone est en HTTP, donc non chiffrée : sur un Wi-Fi partagé, quelqu'un pourrait lire la position du camion ou reprendre l'accès d'un téléphone autorisé. Utilise un réseau de confiance.
-- Les fichiers du jeu sont lus, jamais modifiés ni redistribués. Seul le plugin de télémétrie est ajouté, dans `bin\win_x64\plugins`.
+- Les fichiers du jeu et des mods sont lus, jamais modifiés ni redistribués. Seul le plugin de télémétrie est ajouté, dans `bin\win_x64\plugins`.
 
 ## Dépannage
 

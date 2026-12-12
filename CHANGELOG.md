@@ -1,5 +1,10 @@
 # Versions
 
+## 0.7.3
+
+- Cartes ajoutées par des mods (dossier `mod` ou Steam Workshop) affichées sur le GPS : ZGPS lit la liste des mods actifs quand tu ouvres ton profil dans le jeu, puis refait la carte
+- Un mod protégé que ZGPS ne peut pas lire est signalé sur la page du PC
+
 ## 0.7.2
 
 - Régions des DLC Road to the Black Sea et West Balkans affichées chez ceux qui les possèdent (la carte est refaite au premier lancement)

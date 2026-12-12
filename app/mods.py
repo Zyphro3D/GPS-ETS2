@@ -1,0 +1,69 @@
+"""Mods de carte actifs dans ETS2/ATS (ProMods…), lus dans le journal du jeu. Lecture seule : ni le profil ni les mods ne sont modifiés.
+
+Le jeu monte les mods quand un profil est choisi et l'écrit dans Documents\\<jeu>\\game.log.txt :
+    [mods] Active 2 mods (local: 2, workshop: 0)
+    [fs] device C:/…/mod/ma_carte.scs mounted to mod pool.
+L'ordre du journal est l'ordre de montage : pour un même fichier, le dernier mod l'emporte, et tout mod l'emporte sur le jeu.
+"""
+import os
+import re
+
+import hashfs
+
+DOSSIERS = {"ets2": "Euro Truck Simulator 2", "ats": "American Truck Simulator"}
+MONTE = re.compile(r"\[fs\] device (.+?) mounted to mod pool\.?\s*$")
+
+
+def documents():
+    """dossier Documents de Windows (il peut être dans OneDrive ou sur un autre disque)."""
+    if os.name == "nt":
+        import ctypes
+        b = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, b) == 0 and b.value:  # CSIDL_PERSONAL
+            return b.value
+    return os.path.join(os.path.expanduser("~"), "Documents")
+
+
+def lire_journal(lignes):
+    """chemins des mods montés pour le dernier profil ouvert, dans l'ordre ; None tant qu'aucun profil n'a été ouvert dans ce journal."""
+    sur, cours = None, []
+    for li in lignes:
+        m = MONTE.search(li)
+        if m:
+            cours.append(m.group(1))
+        elif "New profile selected" in li or "[mods] Active " in li:
+            cours = []
+        elif "[ufs] mod pool:" in li or "Loading save." in li:  # montage terminé (ou profil sans mod)
+            sur = list(cours)
+    return sur
+
+
+def actifs(jeu, docs=None):
+    """chemins des mods actifs du jeu, ou None si le journal ne le dit pas (jamais lancé, profil pas encore choisi)."""
+    p = os.path.join(docs or documents(), DOSSIERS[jeu], "game.log.txt")
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            return lire_journal(f)
+    except OSError:
+        return None
+
+
+def de_carte(chemins):
+    """(mods à ajouter à la carte, noms des mods illisibles). Liste vide si aucun mod lisible ne contient de carte :
+    un mod de camion ou de son ne fait pas refaire la carte."""
+    lus, rates, carte = [], [], False
+    for c in chemins:
+        try:
+            a = hashfs.ouvrir(c)
+            try:
+                dossiers, fichiers = a.listdir("")
+                if not dossiers and not fichiers:
+                    raise ValueError("liste des fichiers absente")
+                carte = carte or any(a.listdir("map"))
+            finally:
+                a.fermer()
+            lus.append(c)
+        except (OSError, ValueError) as e:
+            print(f"  mod illisible : {os.path.basename(c)} ({e})")
+            rates.append(os.path.basename(c))
+    return (lus if carte else []), rates

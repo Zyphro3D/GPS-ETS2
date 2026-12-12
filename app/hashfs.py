@@ -4,9 +4,16 @@ Structure et CityHash64 (version 1.0, celle des archives SCS) repris de ts-map
 (https://github.com/dariowouters/ts-map, licence MIT, (c) dariowouters).
 Seuls les fichiers non compressés ou en zlib sont lus : les textures en
 GDeflate ne servent pas au GPS.
+
+Mods : mêmes archives, zip (le jeu ne regarde pas l'extension) ou dossiers ; voir ouvrir().
 """
+import functools
+import os
 import struct
+import zipfile
 import zlib
+
+MAX_FICHIER = 512 << 20  # un fichier de mod annoncé plus gros est refusé
 
 M = 0xFFFFFFFFFFFFFFFF
 K0, K1, K2, K3 = 0xc3a5c85c97cb3127, 0xb492b66fbe98f273, 0x9ae16a3b2f90404f, 0xc949d7c7509e6557
@@ -101,6 +108,7 @@ def cityhash64(s):
     return _h16((_h16(v[0], w[0]) + _smix(y) * K1 + z) & M, (_h16(v[1], w[1]) + x) & M)
 
 
+@functools.lru_cache(maxsize=1 << 16)  # un même chemin est cherché dans chaque archive
 def path_hash(path):
     return cityhash64(path.strip('/').encode('utf-8'))
 
@@ -112,9 +120,12 @@ class Archive:
         self.path = path
         self.f = open(path, 'rb')
         h = self.f.read(0x30)
-        magic, ver, _salt, meth, count = struct.unpack_from('<IHHII', h, 0)
+        if len(h) < 0x30:
+            raise ValueError(f'{path} : fichier trop court')
+        magic, ver, salt, meth, count = struct.unpack_from('<IHHII', h, 0)
         if magic != 0x23534353 or meth != 1498696003:
             raise ValueError(f'{path} : pas une archive HashFS')
+        self.salt = str(salt) if salt else ''   # sel de quelques mods : son texte précède le chemin haché
         self.entries = {}
         if ver == 1:
             start = _f32(h, 0x10)
@@ -156,15 +167,25 @@ class Archive:
             return zlib.decompress(raw)
         raise ValueError(f'compression {comp} non gérée')
 
+    def _hash(self, path):
+        return path_hash(self.salt + path.strip('/'))
+
     def has(self, path):
-        return path_hash(path) in self.entries
+        return self._hash(path) in self.entries
+
+    def has_file(self, path):
+        e = self.entries.get(self._hash(path))
+        return e is not None and not e[4]
 
     def read(self, path):
-        return self.read_hash(path_hash(path))
+        return self.read_hash(self._hash(path))
+
+    def fermer(self):
+        self.f.close()
 
     def listdir(self, path):
         """(dossiers, fichiers) d'un dossier de l'archive."""
-        hs = path_hash(path)
+        hs = self._hash(path)
         if hs not in self.entries:
             return [], []
         data = self.read_hash(hs)
@@ -184,17 +205,141 @@ class Archive:
         return dirs, files
 
 
+class ZipArchive:
+    """Mod au format zip. Comme le jeu, on ignore le bit de chiffrement et les CRC, faux dans certains mods : noms, tailles et méthode
+    viennent du répertoire central, le début des données de l'en-tête local."""
+
+    def __init__(self, path):
+        self.f = open(path, 'rb')
+        try:
+            with zipfile.ZipFile(self.f) as z:
+                infos = z.infolist()
+        except (zipfile.BadZipFile, NotImplementedError, UnicodeDecodeError, struct.error) as e:
+            self.f.close()
+            raise ValueError(f'zip illisible : {e}') from e
+        self.files, self.dirs = {}, {'': (set(), set())}
+        for i in infos:
+            p = i.filename.replace('\\', '/').strip('/')
+            if not p:
+                continue
+            parts = p.split('/')
+            for n in range(len(parts) - (0 if i.is_dir() else 1)):
+                d = '/'.join(parts[:n])
+                self.dirs.setdefault(d, (set(), set()))[0].add(parts[n])
+                self.dirs.setdefault('/'.join(parts[:n + 1]), (set(), set()))
+            if not i.is_dir():
+                self.files[p] = i
+                self.dirs['/'.join(parts[:-1])][1].add(parts[-1])
+
+    def has_file(self, path):
+        return path.strip('/') in self.files
+
+    def read(self, path):
+        i = self.files[path.strip('/')]
+        if i.file_size > MAX_FICHIER:
+            raise ValueError('fichier trop gros')
+        self.f.seek(i.header_offset)
+        h = self.f.read(30)
+        if h[:4] != b'PK\x03\x04':
+            raise ValueError('en-tête zip absent')
+        n, x = struct.unpack_from('<HH', h, 26)
+        self.f.seek(i.header_offset + 30 + n + x)
+        raw = self.f.read(i.compress_size)
+        if i.compress_type == 0:
+            return raw
+        if i.compress_type != 8:
+            raise ValueError(f'compression zip {i.compress_type} non gérée')
+        try:
+            return zlib.decompressobj(-15).decompress(raw, i.file_size or 1)
+        except zlib.error as e:
+            raise ValueError(str(e)) from e
+
+    def listdir(self, path):
+        d, f = self.dirs.get(path.strip('/'), ((), ()))
+        return sorted(d), sorted(f)
+
+    def fermer(self):
+        self.f.close()
+
+
+class DirArchive:
+    """Mod non compressé : un dossier (mods du Steam Workshop)."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def _p(self, path):
+        return os.path.join(self.path, *[x for x in path.split('/') if x not in ('', '.', '..')])
+
+    def has_file(self, path):
+        return os.path.isfile(self._p(path))
+
+    def read(self, path):
+        with open(self._p(path), 'rb') as f:
+            return f.read()
+
+    def listdir(self, path):
+        try:
+            with os.scandir(self._p(path)) as it:
+                e = [(x.name, x.is_dir()) for x in it]
+        except OSError:
+            return [], []
+        return sorted(n for n, d in e if d), sorted(n for n, d in e if not d)
+
+    def fermer(self):
+        pass
+
+
+class SousDossier:
+    """Mod à plusieurs dossiers (base/, dlc_xxx/) : le jeu en monte un par DLC possédé, vu comme une archive entière."""
+
+    def __init__(self, archive, dossier):
+        self.a, self.d = archive, dossier.strip('/') + '/'
+
+    def has_file(self, path):
+        return self.a.has_file(self.d + path.strip('/'))
+
+    def read(self, path):
+        return self.a.read(self.d + path.strip('/'))
+
+    def listdir(self, path):
+        return self.a.listdir((self.d + path.strip('/')).rstrip('/'))
+
+    def fermer(self):
+        self.a.fermer()
+
+
+def ouvrir(path):
+    """archive d'un mod d'après son contenu : HashFS, zip ou dossier ; « mod.scs/base » désigne un dossier dans l'archive."""
+    p, reste = os.path.normpath(path), []
+    while not os.path.exists(p):
+        p, n = os.path.split(p)
+        if not n:
+            raise FileNotFoundError(path)
+        reste.insert(0, n)
+    if os.path.isdir(p):
+        if reste:
+            raise FileNotFoundError(path)
+        return DirArchive(p)
+    with open(p, 'rb') as f:
+        magic = f.read(4)
+    try:
+        a = Archive(p) if magic == b'SCS#' else ZipArchive(p)
+    except (struct.error, zlib.error) as e:
+        raise ValueError(f'archive abîmée : {e}') from e
+    return SousDossier(a, '/'.join(reste)) if reste else a
+
+
 class FileSystem:
     """Plusieurs archives ; la dernière ouverte l'emporte (ordre de chargement du jeu)."""
 
-    def __init__(self, paths):
-        self.archives = [Archive(p) for p in paths]
+    def __init__(self, paths, mods=()):
+        self.archives = [Archive(p) for p in paths] + [ouvrir(p) for p in mods]
 
     def read(self, path):
-        hs = path_hash(path)
         for a in reversed(self.archives):
-            if hs in a.entries and not a.entries[hs][4]:
-                return a.read_hash(hs)
+            if a.has_file(path):
+                return a.read(path)
         raise FileNotFoundError(path)
 
     def listdir(self, path):

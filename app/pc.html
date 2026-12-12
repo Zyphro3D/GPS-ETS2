@@ -50,7 +50,7 @@ h3{margin:1rem 0 .4rem;font-size:1.05rem}
 <main>
   <section aria-labelledby="h-prep" id="prep" hidden>
     <h2 id="h-prep">Préparation de la carte</h2>
-    <p class="mut" style="margin:0 0 .8rem">Seulement au premier lancement, puis après une mise à jour du jeu. Les fichiers du jeu sont lus, jamais modifiés.</p>
+    <p class="mut" style="margin:0 0 .8rem">Seulement au premier lancement, puis après une mise à jour du jeu ou un changement de tes mods de carte. Les fichiers du jeu sont lus, jamais modifiés.</p>
     <div id="jobs" aria-live="polite"></div>
     <div id="plug"></div>
   </section>
@@ -144,9 +144,13 @@ function prep(j){
     return v==='installe'?'<p class="note">Plugin posé dans '+esc(n)+' : au prochain lancement du jeu, accepte la fenêtre « SDK features » (OK).</p>'
       :v==='verrouille'?'<p class="note">Plugin de '+esc(n)+' pas mis à jour : le jeu le verrouille. Ferme le jeu puis relance le GPS.</p>':''}).join('');
   var fails=ks.filter(function(g){return p[g].etat==='echec'}).map(function(g){return '<p class="note">Carte de '+esc(GN[g]||g)+' impossible à préparer : le GPS montre la position sans itinéraire. Détail dans le dossier cartes du GPS.</p>'}).join('');
-  $('prep').hidden=!(busy.length||notes||fails);
+  var md=ks.map(function(g){var v=p[g],n=esc(GN[g]||g),t='';
+    if(v.mods_echec)t+='<p class="note">'+n+' : la carte n’a pas pu être faite avec tes mods, elle montre le jeu sans eux.</p>';
+    else if(v.mods&&v.etat==='prete')t+='<p class="mut" style="margin:.6rem 0 0">'+n+' : carte faite avec tes mods.</p>';
+    if((v.mods_illisibles||[]).length)t+='<p class="note">'+n+', mods illisibles : '+esc(v.mods_illisibles.join(', '))+'. S’ils ajoutent des routes, elles manquent sur le GPS.</p>';return t}).join('');
+  $('prep').hidden=!(busy.length||notes||fails||md);
   $('jobs').innerHTML=busy.map(function(g){var v=p[g];return '<div class="job"><div class="lab"><span>'+esc(GN[g]||g)+' · '+esc(v.etape||'')+'</span><span>'+(v.pct|0)+' %</span></div><progress max="100" value="'+(v.pct|0)+'" aria-label="Préparation de la carte '+esc(GN[g]||g)+'"></progress></div>'}).join('');
-  $('plug').innerHTML=notes+fails;
+  $('plug').innerHTML=notes+fails+md;
   return busy.length>0;
 }
 var LIB={road:'A31',village:'Aa',bord:'i'},envoi=0;

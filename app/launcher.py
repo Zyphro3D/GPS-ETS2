@@ -6,13 +6,14 @@ Lancé par ZGPS.exe (option --fenetre) ou à la main (console, essais) :
    avec --fenetre, écrit « ZGPS-PRET <port> » sur la sortie standard (lue par ZGPS.exe) puis journalise dans donnees\\journal.txt ;
 2. trouve les jeux dans les bibliothèques Steam (registre + libraryfolders.vdf) et pose ou met à jour le plugin zgps_ets2.dll ;
 3. construit en arrière-plan la carte de chaque jeu au premier lancement (lecture seule des archives .scs), puis seulement quand le jeu
-   a été mis à jour ; la page du PC montre l'avancement.
+   a été mis à jour ou que ses mods de carte ont changé (mods.py) ; la page du PC montre l'avancement.
 4. cherche une nouvelle version sur GitHub (update.py) ; elle n'est installée que sur un clic.
 Les cartes sont rangées dans le dossier cartes\\ du GPS (rien n'est écrit ailleurs que le plugin).
 --https : même chose avec l'autorité locale (tlscert.py) ; le téléphone affiche alors une alerte de certificat.
 """
 import glob
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -64,7 +65,7 @@ def choose_port(bind="127.0.0.1"):
                 open(keep, "w").write(str(p))
             return p
     return PORT
-MAP_FORMAT = 6  # à monter quand build_map change ce qu'il écrit : la carte est refaite chez le joueur
+MAP_FORMAT = 7  # à monter quand build_map change ce qu'il écrit : la carte est refaite chez le joueur
 GAMES = {"ets2": ("Euro Truck Simulator 2", "eurotrucks2.exe"), "ats": ("American Truck Simulator", "amtrucks.exe")}
 
 
@@ -142,22 +143,26 @@ def install_plugin(game_dir, name):
         return "verrouille"
 
 
-def map_stamp(game_dir):
-    """empreinte des archives lues par build_map : taille et date de chaque .scs."""
+def map_stamp(game_dir, mods=()):
+    """empreinte des archives lues par build_map : taille et date de chaque .scs et de chaque mod de carte."""
     parts = []
     for p in sorted(glob.glob(os.path.join(game_dir, "*.scs"))):
         st = os.stat(p)
         parts.append(f"{os.path.basename(p)}:{st.st_size}:{int(st.st_mtime)}")
+    for p in mods:  # dans l'ordre : il décide de qui l'emporte
+        st = os.stat(p) if os.path.exists(p) else None  # « mod.scs/base » : dossier dans l'archive
+        parts.append(f"mod:{p}:{st.st_size}:{int(st.st_mtime)}" if st else f"mod:{p}")
     parts.append(f"format:{MAP_FORMAT}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
-def ensure_map(g, game_dir, report=lambda pct, label: None):
-    """chemin de la carte du jeu (refaite si les archives ou MAP_FORMAT ont changé) ; None si elle n'a jamais pu être faite.
+def ensure_map(g, game_dir, report=lambda pct, label: None, mods=()):
+    """chemin de la carte du jeu (refaite si les archives ou MAP_FORMAT ont changé) ; None si elle n'a jamais pu être faite,
+    ou si la construction avec les mods a échoué.
     report(pourcentage, étape) suit l'avancement de build_map (lignes « #progress »)."""
     out = os.path.join(DATA, f"gps_map_{g}.json")
     stamp_file = out + ".stamp"
-    stamp = map_stamp(game_dir)
+    stamp = map_stamp(game_dir, mods)
     try:
         with open(stamp_file, encoding="utf-8") as f:
             if f.read().strip() == stamp and os.path.exists(out):
@@ -169,7 +174,12 @@ def ensure_map(g, game_dir, report=lambda pct, label: None):
     t = time.time()
     tmp = out + ".tmp"
     log = []
-    p = subprocess.Popen([sys.executable, "-X", "utf8", os.path.join(HERE, "build_map.py"), game_dir, tmp],
+    cmd = [sys.executable, "-X", "utf8", os.path.join(HERE, "build_map.py"), game_dir, tmp]
+    if mods:
+        with open(out + ".mods", "w", encoding="utf-8") as f:
+            json.dump(list(mods), f)
+        cmd.append(out + ".mods")
+    p = subprocess.Popen(cmd,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     for line in p.stdout:
@@ -184,7 +194,7 @@ def ensure_map(g, game_dir, report=lambda pct, label: None):
         with open(logf, "w", encoding="utf-8") as f:
             f.writelines(log)
         print(f"  carte : échec, le GPS marchera sans itinéraire. Détail : {logf}")
-        return out if os.path.exists(out) else None
+        return out if os.path.exists(out) and not mods else None  # avec des mods : l'appelant refait la carte sans eux
     os.replace(tmp, out)
     with open(stamp_file, "w", encoding="utf-8") as f:
         f.write(stamp)
@@ -219,27 +229,74 @@ class Hooks:
         return self.updater.action(act)
 
 
+def mods_connus(g):
+    """derniers mods actifs vus dans le journal du jeu, gardés d'un lancement à l'autre (le journal est vidé quand le jeu démarre)."""
+    import mods
+    keep = os.path.join(DATA, f"mods_{g}.json")
+    try:
+        with open(keep, encoding="utf-8") as f:
+            old = [str(x) for x in json.load(f)]
+    except (OSError, ValueError, TypeError):
+        old = []
+    now = mods.actifs(g)
+    if now is None or now == old:
+        return old
+    with open(keep, "w", encoding="utf-8") as f:
+        json.dump(now, f)
+    return now
+
+
+def faire_carte(g, d, hooks, maps, actifs):
+    """carte du jeu avec ses mods de carte ; sans eux s'ils la font échouer (la page du PC le dit)."""
+    import mods
+    de_carte, illisibles = mods.de_carte(actifs)
+    hooks.report(g, etat="construction", pct=0, etape="Vérification de la carte", mods=len(de_carte), mods_illisibles=illisibles, mods_echec=False)
+    suivi = lambda pct, label: hooks.report(g, pct=pct, etape=label)
+    m = os.path.join(DATA, f"gps_map_{g}.json")
+    if os.path.exists(m):  # la carte précédente sert en attendant la nouvelle
+        maps.set(g, m)
+    m = None
+    for essai in ([de_carte, []] if de_carte else [[]]):
+        try:
+            m = ensure_map(g, d, suivi, essai)
+        except Exception as e:  # une carte ratée ne doit pas arrêter le GPS
+            print(f"  carte : erreur ({e})")
+        if m:
+            break
+        if essai:
+            print("  carte : échec avec les mods, nouvel essai avec le jeu seul", flush=True)
+            hooks.report(g, mods_echec=True)
+    if m:
+        maps.set(g, m)
+    hooks.report(g, etat="prete" if m else "echec", pct=100)
+
+
 def prepare(hooks, maps):
-    """plugin puis cartes, jeu par jeu ; chaque carte prête est donnée au serveur aussitôt."""
+    """plugin puis cartes, jeu par jeu ; chaque carte prête est donnée au serveur aussitôt. Rend les mods vus : {jeu: chemins}."""
     os.makedirs(DATA, exist_ok=True)
     games = find_games()
     hooks.games = games
+    vus = {}
     if not games:
         print("Aucun jeu trouvé dans les bibliothèques Steam (ETS2 ou ATS) : le GPS tourne sans carte.")
     for g, d in games.items():
         name = GAMES[g][0]
         print(f"{name} : {d}")
         hooks.plugin[g] = install_plugin(d, name)
-        hooks.report(g, etat="construction", pct=0, etape="Vérification de la carte")
-        try:
-            m = ensure_map(g, d, lambda pct, label: hooks.report(g, pct=pct, etape=label))
-        except Exception as e:  # une carte ratée ne doit pas arrêter le GPS
-            print(f"  carte : erreur ({e})")
-            m = None
-        if m:
-            maps.set(g, m)
-        hooks.report(g, etat="prete" if m else "echec", pct=100)
+        vus[g] = mods_connus(g)
+        faire_carte(g, d, hooks, maps, vus[g])
         print(flush=True)
+    return vus
+
+
+def suivre_mods(hooks, maps, vus):
+    """le jeu n'écrit ses mods qu'à l'ouverture du profil : la carte est refaite si la liste a changé."""
+    for g, d in hooks.games.items():
+        now = mods_connus(g)
+        if now != vus[g]:
+            print(f"{GAMES[g][0]} : liste des mods changée ({len(now)} actifs)", flush=True)
+            vus[g] = now
+            faire_carte(g, d, hooks, maps, now)
 
 
 def journal(path):
@@ -283,11 +340,15 @@ def main(argv=None):
     if not fenetre and not os.environ.get("ZGPS_NOBROWSER"):  # console : la page s'ouvre dans le navigateur
         threading.Timer(1.0, lambda: webbrowser.open(f"{srv.scheme}://127.0.0.1:{port}/pc")).start()
     updater.surveiller()
-    prepare(hooks, maps)
+    vus = prepare(hooks, maps)
     print("Prêt." + ("" if fenetre else " Fermer cette fenêtre arrête le GPS."), flush=True)
     try:
         while True:
-            time.sleep(3600)
+            time.sleep(15)
+            try:
+                suivre_mods(hooks, maps, vus)
+            except Exception as e:  # le suivi des mods ne doit pas arrêter le GPS
+                print(f"mods : suivi impossible ({type(e).__name__} : {e})", flush=True)
     except KeyboardInterrupt:
         pass
 

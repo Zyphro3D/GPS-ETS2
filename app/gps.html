@@ -84,7 +84,7 @@ function needNet(S){if(!S.ok||netBusy)return;var c=S.car;if(netAt&&Math.hypot(c[
   fetch('/net?x='+Math.round(c[0])+'&z='+Math.round(c[1])).then(function(r){return r.ok?r.json():null}).then(function(d){if(d){NET=d;netAt=c}}).catch(function(){}).finally(function(){netBusy=0})}
 function tick(){fetch('/state',{cache:'no-store'}).then(function(r){return r.json()}).then(function(S){
   affichage(S.affichage);
-  if(S.ok&&S.game&&S.game!==GAME){if(GAME){OV=DET=NET=null;netAt=detAt=null;if(BIG)loadOv()}GAME=S.game}M=view(S);msg.style.display=S.ok?'none':'';msg.textContent=S.ok?'':'En attente du jeu : lance ETS2 ou ATS et monte dans le camion.';
+  var gk=S.game+':'+S.carte;if(S.ok&&S.game&&gk!==GAME){if(GAME){OV=DET=NET=null;netAt=detAt=null;if(BIG)loadOv()}GAME=gk}M=view(S);msg.style.display=S.ok?'none':'';msg.textContent=S.ok?'':'En attente du jeu : lance ETS2 ou ATS et monte dans le camion.';
   pause.style.display=S.ok&&S.paused?'block':'none';var rd=document.getElementById('radar');if(S.ok&&S.radar!=null&&!BIG){rd.style.display='flex';rd.textContent='Radar · '+zcDist(S.radar)}else rd.style.display='none';var ro=document.getElementById('road'),RL=S.ok&&!BIG&&!HIDE.road&&zcRoadLabel(S.road);if(RL){ro.style.display='block';ro.textContent=RL.t;ro.style.background=RL.col[0];ro.style.color=RL.col[1]}else ro.style.display='none';drawBord(S);drawAhead(S);if(S.ok){drawJob(S);needNet(S)}else job.hidden=true}).catch(function(){M=null;msg.style.display='';msg.textContent='Serveur GPS injoignable : vérifie qu’il tourne sur le PC.'})
   .finally(function(){setTimeout(tick,200)})}
 /* ---- grande carte (zcBig) : nord en haut, glisser, pincer, molette ; suit le camion jusqu'au premier glisser ----

@@ -1,6 +1,8 @@
 """Construit le réseau routier du GPS depuis les archives du jeu installé (ETS2 ou ATS), chez le joueur.
 
-    py build_map.py "Z:\\SteamLibrary\\steamapps\\common\\Euro Truck Simulator 2" [sortie.json]
+    py build_map.py "Z:\\SteamLibrary\\steamapps\\common\\Euro Truck Simulator 2" [sortie.json] [mods.json]
+
+mods.json : liste des mods de carte, dans l'ordre du jeu (mods.py) ; le dernier l'emporte.
 
 Lecture seule des .scs (rien n'est écrit dans le jeu ni redistribué). Sortie au format de gps.py
 (format zcoach-gps v2) : nodes [x, z, …], edges [a, b, longueur, nom|-1, classe, flags, …], places
@@ -247,7 +249,10 @@ def radars(fs, region, want):
     for f in files:
         if not f.endswith(('.aux', '.base')):
             continue
-        b = fs.read(f'map/{region}/{f}')
+        try:
+            b = fs.read(f'map/{region}/{f}')
+        except (ValueError, OSError):   # secteur de mod illisible
+            continue
         # on cherche les en-têtes de type (un find par type) puis on lit le jeton à +0x39 : 20 fois plus rapide qu'un find par jeton (91 jetons)
         for ty in (mapread.T_MODEL, mapread.T_ROADSIDE):
             pat = struct.pack('<I', ty)
@@ -266,10 +271,10 @@ def progress(pct, label):
     print(f'#progress {pct} {label}', flush=True)
 
 
-def build(game):
+def build(game, mods=()):
     t0 = time.time()
     progress(1, 'Lecture des archives du jeu')
-    fs = hashfs.FileSystem(game_archives(game))
+    fs = hashfs.FileSystem(game_archives(game), mods)
     _d, mbd = fs.listdir('map')
     region = [f[:-4] for f in mbd if f.endswith('.mbd')]
     region = 'usa' if 'usa' in region else 'europe'
@@ -285,15 +290,23 @@ def build(game):
     print(f'définitions : {len(looks)} routes, {len(descs)} prefabs, {len(cities)} villes')
     progress(10, 'Secteurs de la carte')
 
-    items, mnodes = [], {}
+    items, mnodes, bad = [], {}, []
     _d, files = fs.listdir('map/' + region)
     for f in files:
         if f.endswith('.base'):
-            _v, it, nd = mapread.parse_sector(fs.read(f'map/{region}/{f}'))
+            try:
+                _v, it, nd = mapread.parse_sector(fs.read(f'map/{region}/{f}'))
+            except (ValueError, struct.error, IndexError, KeyError) as e:
+                if not mods:
+                    raise
+                bad.append(f'{f} ({e})')   # secteur d'un mod fait pour une autre version du jeu : laissé vide
+                continue
             items += [i for i in it if i.get('dlc', 0) in allowed]   # régions des DLC non possédés : écartées
             mnodes.update(nd)
     print(f'secteurs : {sum(f.endswith(".base") for f in files)}, objets {len(items)}, nœuds {len(mnodes)} '
           f'({time.time() - t0:.1f} s)')
+    if bad:
+        print(f'#mods_secteurs {len(bad)} illisibles, dont {bad[0]}')
     progress(30, 'Réseau routier et carrefours')
 
     V, vid = [], {}          # sommets du graphe
@@ -575,7 +588,11 @@ def build(game):
 def main():
     game = sys.argv[1]
     dst = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gps_map.json')
-    data = build(game)
+    mods = []
+    if len(sys.argv) > 3:
+        with open(sys.argv[3], encoding='utf-8') as f:
+            mods = json.load(f)
+    data = build(game, mods)
     with open(dst, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
     print(f'écrit : {dst} ({os.path.getsize(dst) / 1e6:.1f} Mo)')
