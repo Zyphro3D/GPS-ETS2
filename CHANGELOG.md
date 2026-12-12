@@ -1,0 +1,8 @@
+# Versions
+
+## 0.7.0
+
+- Guidage sur téléphone et tablette, relié directement au PC par le Wi-Fi
+- Carte construite depuis les fichiers du jeu, pour ETS2 et ATS
+- Vue (guidage ou carte complète) et lieux affichés choisis sur le PC, suivis par le téléphone
+- Mise à jour en un clic depuis la page du PC

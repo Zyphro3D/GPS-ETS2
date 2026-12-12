@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16202b">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>GPS Zyphro · connexion</title>
+<style>
+html,body{margin:0;min-height:100%;background:#16202b;color:#e8eef5;font-family:Rajdhani,system-ui,sans-serif}
+main{box-sizing:border-box;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;padding:max(1.5rem,env(safe-area-inset-top)) 1.5rem 2rem;text-align:center}
+.logo{width:64px;height:64px;border-radius:14px}
+h1{margin:0;font-size:clamp(24px,6vw,34px)}
+p{margin:0;max-width:30rem;font-size:clamp(17px,4.4vw,21px);line-height:1.35;color:#c9d1db}
+.code{font:700 clamp(46px,14vw,72px)/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#3ddc84;margin:.2rem 0}
+input{box-sizing:border-box;width:min(17rem,100%);padding:.5rem .6rem;border:2px solid #3a4856;border-radius:.8rem;background:#0d141c;color:#fff;text-align:center;font:700 clamp(32px,10vw,44px)/1 ui-monospace,Consolas,monospace;letter-spacing:.25em}
+input:focus-visible{outline:3px solid #3ddc84;outline-offset:2px}
+button{min-height:3.2rem;padding:.5rem 1.6rem;border:0;border-radius:1.6rem;background:#3ddc84;color:#0b1a12;font:700 clamp(18px,4.6vw,22px)/1 Rajdhani,system-ui,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.err{color:#ff8a80;min-height:1.4em}
+.small{font-size:clamp(14px,3.6vw,17px);color:#9fb0c3}
+.dots::after{content:'';animation:d 1.4s steps(4) infinite}@keyframes d{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/icon.png" alt="">
+  <h1>GPS Zyphro</h1>
+  <section id="ask" hidden>
+    <p>Tape le code à 6 chiffres affiché sous le QR code, sur le PC du jeu.</p>
+    <form id="f" style="display:flex;flex-direction:column;align-items:center;gap:1rem;margin-top:1rem">
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" aria-label="Code à 6 chiffres" required>
+      <button type="submit">Valider</button>
+    </form>
+  </section>
+  <section id="confirm" hidden>
+    <p>Sur le PC, vérifie que ce code s'affiche aussi, puis clique <b>Autoriser</b>.</p>
+    <div class="code" id="cc" aria-live="polite"></div>
+    <p class="small dots" id="wait">En attente du PC</p>
+  </section>
+  <section id="done" hidden><p>Appareil autorisé. Ouverture du GPS…</p></section>
+  <p class="err" id="err" role="alert"></p>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},token=location.hash.length>1?location.hash.slice(1):'';
+if(token)history.replaceState(null,'',location.pathname);  // le jeton ne reste pas dans l'historique
+function show(id){['ask','confirm','done'].forEach(function(s){$(s).hidden=s!==id})}
+function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json().then(function(j){j._s=r.status;return j})})}
+function start(b){$('err').textContent='';post('/api/pair',b).then(function(j){
+  if(j._s===200){$('cc').textContent=j.confirm.slice(0,3)+' '+j.confirm.slice(3);show('confirm');poll(j.rid,j.secret)}
+  else{show('ask');$('err').textContent=j._s===429?'Trop d’essais : réessaie dans '+Math.ceil((j.attendre||60)/60)+' min.':'Code ou QR code expiré : scanne à nouveau le QR code du PC, ou tape le code.';$('code').focus()}
+ }).catch(function(){$('err').textContent='Le PC ne répond pas. Le GPS est-il lancé, et le téléphone sur le même Wi-Fi ?';show('ask')})}
+function poll(rid,secret){post('/api/pair/wait',{rid:rid,secret:secret}).then(function(j){
+  if(j.etat==='ok'){show('done');location.replace('/');return}
+  if(j.etat==='attente'){setTimeout(function(){poll(rid,secret)},1200);return}
+  show('ask');$('err').textContent=j.etat==='refusee'?'Demande refusée sur le PC.':'Demande expirée : recommence.'
+ }).catch(function(){setTimeout(function(){poll(rid,secret)},2500)})}
+$('f').addEventListener('submit',function(e){e.preventDefault();var c=$('code').value.replace(/\D/g,'');if(c.length!==6){$('err').textContent='Le code a 6 chiffres.';return}start({code:c})});
+if(token)start({t:token});else{show('ask');$('code').focus()}
+})();
+</script>
+</body>
+</html>

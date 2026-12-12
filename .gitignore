@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+dist/
+build/.cache/
+build/compiled/
+*.zip
+*.exe
+*.dll
+*.pem
+# cartes construites depuis les fichiers du jeu : jamais redistribuées
+gps_map_*.json
+# clés TLS, appareils appairés : propres à chaque PC
+app/donnees/
+*.key

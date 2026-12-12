@@ -1,0 +1,78 @@
+"""Lecture de la mémoire partagée Local\\ZGpsEts2 écrite par le plugin zgps_ets2.dll (ETS2/ATS).
+
+`python telemetry.py` affiche l'état une fois par seconde (essai en jeu)."""
+import mmap
+import struct
+import time
+
+NAME = "Local\\ZGpsEts2"
+FMT = "<IIII3d3f4fIIQIIf" + "64s" * 5
+SIZE = struct.calcsize(FMT)
+FIELDS = ("magic version seq paused x y z heading pitch roll speed speed_limit nav_distance nav_time "
+          "game_time on_job income delivery_time planned_km cargo_mass "
+          "src_city src_company dst_city dst_company cargo").split()
+# version 2 du plugin (11/12/2026) : ordinateur de bord à la suite (pauses, carburant, usure) ; un ancien plugin (v1) reste lisible
+FMT2 = FMT + "ii3f5fI4f"
+SIZE2 = struct.calcsize(FMT2)
+FIELDS2 = FIELDS + ("rest_stop mandatory_break fuel fuel_range fuel_capacity wear_engine wear_transmission wear_cabin wear_chassis wear_wheels "
+                    "trailer_connected trailer_wear_chassis trailer_wear_body trailer_wear_wheels cargo_damage").split()
+NO_VALUE = 0x7FFFFFFF
+MAGIC = 0x3150475A
+
+
+class Telemetry:
+    def __init__(self):
+        self.mm = None
+        self.v2 = False
+
+    def _open(self):
+        # mmap avec tagname ouvre la mémoire si elle existe ; sinon Windows en crée une vide (magic = 0)
+        try:
+            mm = mmap.mmap(-1, SIZE, tagname=NAME, access=mmap.ACCESS_READ)
+        except OSError:
+            return None
+        if struct.unpack_from("<I", mm, 0)[0] != MAGIC:
+            mm.close()
+            return None
+        self.v2 = struct.unpack_from("<I", mm, 4)[0] >= 2
+        if self.v2:  # plugin récent : vue plus grande sur la même mémoire
+            try:
+                big = mmap.mmap(-1, SIZE2, tagname=NAME, access=mmap.ACCESS_READ)
+                mm.close()
+                return big
+            except OSError:
+                self.v2 = False
+        return mm
+
+    def read(self):
+        """Dernier état cohérent (dict), ou None si le jeu ou le plugin ne tourne pas."""
+        if self.mm is None:
+            self.mm = self._open()
+            if self.mm is None:
+                return None
+        for _ in range(20):
+            s1 = struct.unpack_from("<I", self.mm, 8)[0]
+            fmt, fields = (FMT2, FIELDS2) if self.v2 else (FMT, FIELDS)
+            raw = self.mm[:struct.calcsize(fmt)]
+            if s1 % 2 == 0 and struct.unpack_from("<I", self.mm, 8)[0] == s1:
+                d = dict(zip(fields, struct.unpack(fmt, raw)))
+                for k in ("src_city", "src_company", "dst_city", "dst_company", "cargo"):
+                    d[k] = d[k].split(b"\0", 1)[0].decode("utf-8", "replace")
+                # Vu en jeu (11/12) : le jeu envoie une valeur négative (-1 m/s) quand la limite est inconnue
+                d["speed_limit"] = max(d["speed_limit"], 0.0)
+                return d
+            time.sleep(0.001)
+        return None
+
+
+if __name__ == "__main__":
+    t = Telemetry()
+    while True:
+        d = t.read()
+        if d is None:
+            print("en attente du jeu (plugin non chargé)")
+        else:
+            print(f"seq={d['seq']} pause={d['paused']} x={d['x']:.1f} z={d['z']:.1f} cap={d['heading']:.3f} "
+                  f"{d['speed'] * 3.6:.0f} km/h lim={d['speed_limit'] * 3.6:.0f} reste={d['nav_distance'] / 1000:.1f} km "
+                  f"mission={d['on_job']} {d['src_city']}->{d['dst_city']} {d['cargo']} {d['income']}")
+        time.sleep(1)

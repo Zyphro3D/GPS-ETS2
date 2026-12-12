@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPS Zyphro</title>
+<style>
+:root{--bg:#16202b;--card:#0d141c;--line:#26323f;--txt:#e8eef5;--mut:#9fb0c3;--ok:#3ddc84;--warn:#ffb74d;--bad:#ff6b6b}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:17px/1.4 Rajdhani,"Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:1rem;padding:.9rem 1.4rem;background:var(--card);border-bottom:1px solid var(--line)}
+header img{width:40px;height:40px;border-radius:9px}
+header h1{margin:0;font-size:1.45rem;flex:1}
+.pill{display:inline-flex;align-items:center;gap:.4em;padding:.2em .8em;border-radius:1em;background:#1d2833;color:var(--mut);font-weight:600;white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}
+.pill::before{content:'';width:.6em;height:.6em;border-radius:50%;background:currentColor}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:1.2rem;padding:1.2rem 1.4rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1.1rem 1.3rem}
+h2{margin:0 0 .7rem;font-size:1.25rem}
+.qr{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:center}
+.qr .img{width:220px;height:220px;border-radius:12px;overflow:hidden;line-height:0;background:#fff}.qr .img svg{width:100%;height:100%}
+.code{font:700 2.6rem/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--ok)}
+.url{font:600 1.05rem ui-monospace,Consolas,monospace;color:var(--txt);word-break:break-all}
+.mut{color:var(--mut)}
+.req{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;padding:1rem;border-radius:.8rem;background:#1f2a1f;border:2px solid var(--ok);margin-bottom:.8rem}
+.req .code{font-size:2.2rem}
+.req .who{flex:1;min-width:10rem}
+button{min-height:2.6rem;padding:.35rem 1.2rem;border:1px solid #3a4856;border-radius:1.3rem;background:#1d2833;color:var(--txt);font:700 1rem Rajdhani,"Segoe UI",system-ui,sans-serif;cursor:pointer}
+button.p{background:var(--ok);border-color:var(--ok);color:#0b1a12}button.d{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+table{width:100%;border-collapse:collapse}td{padding:.45rem .3rem;border-top:1px solid var(--line);vertical-align:middle}
+td input{width:100%;box-sizing:border-box;padding:.3rem .4rem;border:1px solid #3a4856;border-radius:.4rem;background:#0b1118;color:var(--txt);font:inherit}
+ol{margin:.3rem 0 0;padding-left:1.3rem}li{margin:.25rem 0}
+a{color:var(--ok)}
+.empty{color:var(--mut);font-style:italic}
+#prep,#upd.neuf{grid-column:1/-1}#upd.neuf{order:-1;border-color:var(--ok)}
+.job{margin:.2rem 0 .9rem}.job:last-child{margin-bottom:0}
+.job .lab{display:flex;justify-content:space-between;gap:1rem;font-weight:600}
+progress{width:100%;height:.9rem;margin-top:.35rem;border:0;border-radius:.5rem;background:#1d2833;overflow:hidden;accent-color:var(--ok)}
+progress::-webkit-progress-bar{background:#1d2833}progress::-webkit-progress-value{background:var(--ok);transition:width .4s}
+h3{margin:1rem 0 .4rem;font-size:1.05rem}
+.choix{display:flex;flex-wrap:wrap;gap:.3rem 1.4rem}#genres{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr));gap:0 1rem}
+.choix label,#genres label{display:flex;align-items:center;gap:.6rem;min-height:2.4rem;cursor:pointer}
+.choix input,#genres input{flex:none;width:1.25rem;height:1.25rem;margin:0;accent-color:var(--ok)}
+#genres i{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.6rem;height:1.6rem;border-radius:.25rem;color:#fff;font:700 .75rem/1 "Segoe UI",system-ui,sans-serif}
+.note{margin:.6rem 0 0;padding:.6rem .8rem;border-radius:.6rem;background:#2a2416;border:1px solid #5c4a22}
+</style>
+</head>
+<body>
+<header><img src="/icon.png" alt=""><h1>GPS Zyphro <span class="mut" id="ver"></span></h1><span class="pill" id="jeu">Jeu</span><span class="pill" id="carte">Carte</span><button type="button" id="ecran" title="Ouvre le GPS dans le navigateur de ce PC (écran secondaire)">Ouvrir le GPS sur cet écran</button></header>
+<main>
+  <section aria-labelledby="h-prep" id="prep" hidden>
+    <h2 id="h-prep">Préparation de la carte</h2>
+    <p class="mut" style="margin:0 0 .8rem">Seulement au premier lancement, puis après une mise à jour du jeu. Les fichiers du jeu sont lus, jamais modifiés.</p>
+    <div id="jobs" aria-live="polite"></div>
+    <div id="plug"></div>
+  </section>
+  <section aria-labelledby="h-new">
+    <h2 id="h-new">Connecter un téléphone ou une tablette</h2>
+    <div id="reqs" aria-live="assertive"></div>
+    <div class="qr">
+      <div class="img" id="qr" role="img" aria-label="QR code de connexion"></div>
+      <div>
+        <p style="margin:0 0 .4rem">1. Scanne ce QR code avec l'appareil photo (même Wi-Fi que ce PC).</p>
+        <p style="margin:0 0 .2rem" class="mut">Ou ouvre l'adresse et tape le code :</p>
+        <div class="url" id="url"></div>
+        <div class="code" id="code" style="margin:.4rem 0"></div>
+        <p style="margin:0 0 .6rem">2. Compare le code affiché sur le téléphone, puis clique <b>Autoriser</b> ici.</p>
+        <p class="mut" style="margin:0" id="exp"></p>
+        <button type="button" id="renew" style="margin-top:.5rem">Nouveau code</button>
+      </div>
+    </div>
+    <details style="margin-top:1rem"><summary>Le téléphone n’ouvre pas la page ?</summary>
+      <ul style="margin:.5rem 0 0">
+        <li>Il doit être sur le même Wi-Fi que ce PC, pas sur le réseau « invité » ni en 4G/5G.</li>
+        <li>Au premier lancement, Windows demande si le GPS peut communiquer sur le réseau : réponds <b>Autoriser</b>. Si tu as refusé, autorise ZGPSMoteur dans « Autoriser une application via le pare-feu Windows ».</li>
+      </ul>
+    </details>
+    <p class="mut" style="margin:.8rem 0 0">La liaison est directe entre ce PC et le téléphone : elle marche sans internet.</p>
+  </section>
+  <section aria-labelledby="h-aff">
+    <h2 id="h-aff">Affichage du téléphone</h2>
+    <p class="mut" style="margin:0 0 .6rem">Les téléphones et tablettes suivent ces choix tout de suite.</p>
+    <div class="choix" role="radiogroup" aria-label="Vue">
+      <label><input type="radio" name="vue" value="guidage"> Guidage</label>
+      <label><input type="radio" name="vue" value="carte"> Carte complète</label>
+    </div>
+    <h3>Lieux affichés</h3>
+    <div id="genres"></div>
+    <div style="display:flex;gap:.5rem;margin-top:.8rem"><button type="button" id="gtout">Tout</button><button type="button" id="grien">Rien</button></div>
+  </section>
+  <section aria-labelledby="h-dev">
+    <h2 id="h-dev">Appareils autorisés</h2>
+    <table><tbody id="devs"></tbody></table>
+    <p class="mut" style="margin:.8rem 0 0">Un appareil retiré devra être autorisé à nouveau.</p>
+  </section>
+  <section aria-labelledby="h-tls" id="tls" hidden>
+    <h2 id="h-tls">Connexion chiffrée (HTTPS)</h2>
+    <p style="margin:0 0 .4rem">La première fois, le téléphone signale une connexion « non privée » : c'est normal, le certificat vient de ce PC. Choisis <b>Paramètres avancés</b> puis <b>Continuer</b>.</p>
+    <p style="margin:0 0 .3rem">Pour ne plus jamais voir l'alerte, installe le certificat du GPS sur le téléphone :</p>
+    <ol>
+      <li><b>Android</b> : ouvre <span class="url" id="caurl"></span>, puis Paramètres › Sécurité › Chiffrement et identifiants › Installer un certificat › Certificat CA.</li>
+      <li><b>iPhone / iPad</b> : ouvre la même adresse dans Safari, installe le profil (Réglages › Profil téléchargé), puis Réglages › Général › Informations › Réglages des certificats : active « GPS Zyphro ».</li>
+    </ol>
+    <p class="mut" style="margin:.5rem 0 0">Empreinte : <span id="fp"></span>. Ce certificat ne vaut que pour les adresses du réseau local : il ne peut servir pour aucun site Internet.</p>
+  </section>
+  <section aria-labelledby="h-upd" id="upd" hidden>
+    <h2 id="h-upd">Mise à jour</h2>
+    <p id="updtxt" role="status" style="margin:0 0 .6rem"></p>
+    <ul id="updnotes" style="margin:0 0 .8rem" hidden></ul>
+    <button type="button" class="p" id="updgo" hidden>Installer et redémarrer</button>
+    <button type="button" id="updchk">Rechercher</button>
+  </section>
+</main>
+<script>
+/*LIEUXJS*/
+</script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},last='';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function api(path,body){return fetch(path,{method:body?'POST':'GET',headers:Object.assign({'X-ZGPS':'pc'},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,cache:'no-store'}).then(function(r){return r.json()})}
+function ago(t){if(!t)return '';var s=Date.now()/1000-t;return s<90?'à l’instant':s<5400?'il y a '+Math.round(s/60)+' min':s<172800?'il y a '+Math.round(s/3600)+' h':'il y a '+Math.round(s/86400)+' j'}
+function draw(j){
+  $('jeu').textContent=j.jeu?({ets2:'ETS2',ats:'ATS'}[j.jeu]||j.jeu)+(j.telemetrie?' · en route':' · en attente'):j.telemetrie?'Jeu lancé':'Jeu fermé';$('jeu').className='pill '+(j.telemetrie?'ok':'');
+  var busy=prep(j);
+  $('carte').textContent=j.cartes&&j.cartes.length?'Carte '+j.cartes.map(function(c){return c.toUpperCase()}).join(' + '):busy?'Carte en préparation':'Pas de carte';$('carte').className='pill '+(j.cartes&&j.cartes.length?'ok':'warn');
+  if(j.version)$('ver').textContent=j.version;
+  affiche(j.affichage);
+  var inv=j.invite;if(inv.qr!==last){$('qr').innerHTML=inv.qr;last=inv.qr}
+  $('url').textContent=inv.url;$('code').textContent=inv.code.slice(0,3)+' '+inv.code.slice(3);
+  $('exp').textContent=j.lan?'Code valable encore '+Math.max(1,Math.ceil(inv.reste/60))+' min.':'Ce PC n’est relié à aucun réseau local : le téléphone ne pourra pas le joindre.';
+  $('reqs').innerHTML=j.pending.map(function(p){return '<div class="req"><div class="who"><b>'+esc(p.name)+'</b><div class="mut">'+esc(p.ip)+' · demande de connexion</div></div><div class="code">'+esc(p.confirm.slice(0,3)+' '+p.confirm.slice(3))+'</div><div><button class="p" data-ok="'+esc(p.rid)+'">Autoriser</button> <button class="d" data-no="'+esc(p.rid)+'">Refuser</button></div></div>'}).join('');
+  var a=document.activeElement,editing=a&&a.dataset&&a.dataset.name;
+  if(!editing)$('devs').innerHTML=j.devices.length?j.devices.map(function(d){return '<tr><td><input data-name="'+esc(d.id)+'" value="'+esc(d.name)+'" aria-label="Nom de l’appareil" maxlength="40"></td><td class="mut">'+esc(ago(d.seen))+'</td><td style="text-align:right"><button class="d" data-rm="'+esc(d.id)+'">Retirer</button></td></tr>'}).join(''):'<tr><td class="empty">Aucun appareil pour l’instant.</td></tr>';
+  if(j.tls){$('tls').hidden=false;$('caurl').textContent=j.tls.ca;$('fp').textContent=j.tls.empreinte}
+  if(j.maj){var m=j.maj,n=m.notes||[],txt=m.texte||'';$('upd').hidden=false;$('upd').className=m.version?'neuf':'';if($('updtxt').textContent!==txt)$('updtxt').textContent=txt;
+    $('updnotes').hidden=!n.length;$('updnotes').innerHTML=n.map(function(t){return '<li>'+esc(t)+'</li>'}).join('');
+    $('updgo').hidden=!m.prete;$('updchk').disabled=m.phase==='cherche'||m.phase==='telecharge'}
+}
+var GN={ets2:'Euro Truck Simulator 2',ats:'American Truck Simulator'};
+function prep(j){
+  var p=j.preparation||{},ks=Object.keys(p),busy=ks.filter(function(g){return p[g].etat==='construction'});
+  var notes=Object.keys(j.plugin||{}).map(function(g){var v=j.plugin[g],n=GN[g]||g;
+    return v==='installe'?'<p class="note">Plugin posé dans '+esc(n)+' : au prochain lancement du jeu, accepte la fenêtre « SDK features » (OK).</p>'
+      :v==='verrouille'?'<p class="note">Plugin de '+esc(n)+' pas mis à jour : le jeu le verrouille. Ferme le jeu puis relance le GPS.</p>':''}).join('');
+  var fails=ks.filter(function(g){return p[g].etat==='echec'}).map(function(g){return '<p class="note">Carte de '+esc(GN[g]||g)+' impossible à préparer : le GPS montre la position sans itinéraire. Détail dans le dossier cartes du GPS.</p>'}).join('');
+  $('prep').hidden=!(busy.length||notes||fails);
+  $('jobs').innerHTML=busy.map(function(g){var v=p[g];return '<div class="job"><div class="lab"><span>'+esc(GN[g]||g)+' · '+esc(v.etape||'')+'</span><span>'+(v.pct|0)+' %</span></div><progress max="100" value="'+(v.pct|0)+'" aria-label="Préparation de la carte '+esc(GN[g]||g)+'"></progress></div>'}).join('');
+  $('plug').innerHTML=notes+fails;
+  return busy.length>0;
+}
+var LIB={road:'A31',village:'Aa',bord:'i'},envoi=0;
+$('genres').innerHTML=KINDS.map(function(k){return '<label><input type="checkbox" data-g="'+k[0]+'"><i style="background:'+k[2]+'" aria-hidden="true">'+(LIB[k[0]]||picto(k[0]))+'</i>'+esc(k[1])+'</label>'}).join('');
+function cases(){return [].slice.call($('genres').querySelectorAll('input'))}
+function affiche(A){if(!A||envoi)return;cases().forEach(function(i){i.checked=A.masques.indexOf(i.dataset.g)<0});document.querySelectorAll('[name=vue]').forEach(function(r){r.checked=r.value===A.vue})}
+function regle(){envoi++;var v=document.querySelector('[name=vue]:checked');
+  api('/api/pc/affichage',{masques:cases().filter(function(i){return !i.checked}).map(function(i){return i.dataset.g}),vue:v?v.value:'guidage'}).catch(function(){}).then(function(){envoi--})}
+function tick(){api('/api/pc/status').then(draw).catch(function(){$('jeu').textContent='GPS arrêté';$('jeu').className='pill warn'}).then(function(){setTimeout(tick,1500)})}
+document.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ok)api('/api/pc/decide',{rid:b.dataset.ok,allow:true});
+  else if(b.dataset.no)api('/api/pc/decide',{rid:b.dataset.no,allow:false});
+  else if(b.dataset.rm){if(confirm('Retirer cet appareil ? Il devra être autorisé à nouveau.'))api('/api/pc/revoke',{id:b.dataset.rm})}
+  else if(b.id==='ecran')api('/api/pc/ouvrir_ecran',{});
+  else if(b.id==='gtout'||b.id==='grien'){cases().forEach(function(i){i.checked=b.id==='gtout'});regle()}
+  else if(b.id==='renew')api('/api/pc/invite',{});
+  else if(b.id==='updchk')api('/api/pc/update_check',{});
+  else if(b.id==='updgo')api('/api/pc/update_apply',{});
+});
+document.addEventListener('change',function(e){var i=e.target;if(i.name==='vue'||i.dataset.g)regle();else if(i.dataset&&i.dataset.name)api('/api/pc/rename',{id:i.dataset.name,name:i.value})});
+tick();
+})();
+</script>
+</body>
+</html>

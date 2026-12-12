@@ -1,0 +1,884 @@
+"""Serveur web local du GPS ETS2/ATS : la vue de guidage de ZCoach (zcMini) dans le navigateur d'une tablette,
+d'un téléphone ou d'un écran secondaire, sur le réseau local.
+
+    python server.py [--port 9765] [--demo] [--map gps_map_ets2.json]
+
+Tourne sur le PC du jeu, dans la session du joueur : la mémoire partagée du plugin (Local\\ZGpsEts2) n'est visible que là.
+--demo simule un camion qui tourne en rond (essai sans le jeu, sur n'importe quel système)."""
+import argparse
+import json
+import math
+import os
+import re
+import socket
+import subprocess
+import threading
+import sys
+import gzip
+import secrets
+import time
+import unicodedata
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MINIMAP = os.path.join(HERE, "minimap.js")
+sys.path.insert(0, HERE)
+import gps  # noqa: E402  (itinéraire, manœuvres, recalcul)
+import qr  # noqa: E402  (code QR de l'appairage)
+
+NET_R = 3000.0  # rayon du réseau envoyé à la page autour du camion (m)
+RADAR_AHEAD, RADAR_NEAR = 800.0, 25.0
+STOP_AHEAD, STOP_NEAR = 400000.0, 250.0  # prochaine aire / station : à moins de 250 m du tracé (bretelle comprise)
+ROAD_AHEAD, ROAD_BEHIND, ROAD_NEAR = 3000.0, 1500.0, 120.0  # numéro de route : étiquette de la carte à moins de 120 m du tracé  # alerte radar : sur l'itinéraire (à moins de 25 m du tracé) dans les 800 m à venir
+AHEAD_KINDS = ("gas", "parking", "repair", "garage", "toll", "border", "weigh", "truckstop")  # radars : alerte à part, en mètres
+AHEAD_M = 20000.0  # colonne « à venir » : lieux sur les 20 km du monde à venir (≈ 350 km du jeu)
+AHEAD_NEAR = 250.0  # à moins de 250 m du tracé
+AHEAD_GAP = 1500.0
+SCALE = {"ets2": 19.0, "ats": 20.0}  # échelle de la carte hors villes (SCS) : défaut avant la première mesure par le GPS du jeu
+NET_RMAX = 8000.0  # rayon maximal demandé par la grande carte (au-delà : vue d'ensemble)
+OV_EPS = 15.0  # vue d'ensemble : écart toléré par la simplification des tracés (m)
+OV_CLASSES = ("motorway", "trunk", "primary", "secondary", "ferry")
+
+
+def norm(s):
+    """nom comparable : sans accents, casse ni ponctuation."""
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
+    return "".join(ch for ch in s if ch.isalnum())
+
+
+class Router:
+    """carte construite par build_map.py : destination de la mission -> dépôt, guidage par gps.Navigator."""
+
+    def __init__(self, path):
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        self.g = gps.Graph(d)
+        self.cities = {tok: v for tok, v in d.get("cities", {}).items()}
+        self.companies = d.get("companies", {})
+        self.by_name = {}
+        for tok, name in d.get("company_names", {}).items():
+            self.by_name.setdefault(norm(name), []).append(tok)
+        big = {i for i, c in enumerate(self.g.classes) if c in ("motorway", "trunk", "primary", "secondary", "ferry")}
+        self.big = [int(e[4] in big) for e in self.g.edges]
+        self._ov = None
+        self.radars = {}  # case de 200 m -> [(x, z)]
+        for p in self.g.places:
+            if p["kind"] == "radar":
+                self.radars.setdefault((int(p["x"] // 200), int(p["z"] // 200)), []).append((p["x"], p["z"]))
+        self.stops = {"parking": {}, "gas": {}}  # aires de repos et stations : prochaine sur l'itinéraire
+        for p in self.g.places:
+            if p["kind"] in self.stops:
+                self.stops[p["kind"]].setdefault((int(p["x"] // 200), int(p["z"] // 200)), []).append((p["x"], p["z"]))
+        self.roads = {}  # étiquettes de route de la carte du jeu (fr_a31…) : case de 200 m -> [(x, z, nom)]
+        for p in self.g.places:
+            if p["kind"] == "road" and p["name"]:
+                self.roads.setdefault((int(p["x"] // 200), int(p["z"] // 200)), []).append((p["x"], p["z"], p["name"]))
+        self.ahead = {}  # lieux annoncés le long de l'itinéraire (colonne « à venir » de la page) : case de 200 m -> [(x, z, genre)]
+        for p in self.g.places:
+            if p["kind"] in AHEAD_KINDS:
+                self.ahead.setdefault((int(p["x"] // 200), int(p["z"] // 200)), []).append((p["x"], p["z"], p["kind"]))
+        self.scale = None  # km du jeu par km du monde, d'après le GPS du jeu (défaut : SCALE du jeu)
+        self.guide = gps.Guide()
+        self.key = None
+        self.goal = None
+
+    def depot(self, company, city, x, z):
+        """dépôt d'arrivée (gx, gz) : entreprise par son nom affiché, puis la ville ; sinon le dépôt de l'entreprise le plus proche du camion.
+        shortcut: le plugin donne les noms affichés (langue du jeu) ; une ville traduite peut ne pas correspondre, alors on prend le plus proche.
+        Lire les jetons dans le plugin quand on retouchera la DLL."""
+        toks = self.by_name.get(norm(company), [])
+        sites = [s for t in toks for s in self.companies.get(t, [])]
+        if not sites:
+            return None
+        nc = norm(city)
+        here = [s for s in sites if nc and (norm(s[2]) == nc or norm(self.cities.get(s[2], [""])[0]) == nc)]
+        s = min(here or sites, key=lambda s: math.hypot(s[0] - x, s[1] - z))
+        return s[3], s[4]
+
+    def update(self, m, t):
+        J = m.get("job")
+        x, z = m["car"]
+        key = (J["dst_company"], J["dst_city"]) if J else None
+        if key != self.key:
+            self.key, self.goal = key, (self.depot(key[0], key[1], x, z) if key else None)
+        if self.goal is None:
+            self.guide.clear()
+            return
+        st = self.guide.update(self.g, x, z, t, dict(name=J["dst_company"], x=self.goal[0], z=self.goal[1]),
+                                 heading=m["heading"], truck=True)
+        v = self.guide.view()
+        st.pop("attribution", None)
+        m.update({k: st[k] for k in ("state", "next", "after", "dist_next", "to") if k in st})
+        if st.get("state") in ("guiding", "off_route", "rerouted", "wrong_way") and st.get("remaining") is not None:
+            m["remaining"], m["eta_s"] = st["remaining"], st.get("eta_s")
+        if v:
+            m["route"], m["goal"] = v["points"], v["goal"]
+            d = self.radar_ahead(v["points"], x, z)
+            if d is not None:
+                m["radar"] = d
+            for k in ("next", "after"):  # numéro de la route prise à la manœuvre (étiquette de la carte la plus proche du tracé, juste après)
+                nx = m.get(k)
+                if isinstance(nx, dict) and not nx.get("name") and nx.get("at") is not None:
+                    hit = self.first_along(self.roads, v["points"], x, z, nx["at"] + 20, nx["at"] + ROAD_AHEAD, ROAD_NEAR)
+                    if hit:
+                        nx["name"], nx["road"] = road_ref(hit[1]), hit[1]
+            for kind, key in (("parking", "next_rest"), ("gas", "next_gas")):  # prochaine aire de repos / station sur l'itinéraire
+                hit = self.first_along(self.stops[kind], v["points"], x, z, 0.0, STOP_AHEAD, STOP_NEAR)
+                if hit:
+                    m[key] = round(hit[0])
+            ahead = []
+            for at, kind in self.all_along(self.ahead, v["points"], x, z, 0.0, AHEAD_M, AHEAD_NEAR, 40):
+                if not any(k == kind and at - a < AHEAD_GAP for k, a in ahead):  # une seule icône par genre et par 1,5 km (stations en grappe)
+                    ahead.append((kind, at))
+            m["ahead"] = [[k, round(a)] for k, a in ahead[:12]]
+            gm, ours = m.get("game_m"), st.get("remaining")
+            if gm and ours and ours > 500 and 5 < gm / ours < 40:
+                self.scale = gm / ours
+            m["scale"] = round(self.scale or SCALE.get(getattr(self, "game", None), 19.0), 2)
+            hit = self.first_along(self.roads, v["points"], x, z, -ROAD_BEHIND, min(ROAD_AHEAD, (m.get("next") or {}).get("at") or ROAD_AHEAD), ROAD_NEAR)
+            if hit:
+                m["road"] = hit[1]  # route actuelle (cartouche dans la page)
+
+    def radar_ahead(self, pts, x, z, ahead=RADAR_AHEAD, near=RADAR_NEAR):
+        """distance le long de l'itinéraire jusqu'au prochain radar à moins de near m du tracé, dans les ahead m à venir."""
+        hit = self.first_along(self.radars, pts, x, z, 0.0, ahead, near)
+        return round(hit[0]) if hit else None
+
+    @staticmethod
+    def first_along(grid, pts, x, z, lo, hi, near):
+        """premier objet de la grille (case de 200 m -> [(x, z, …)]) à moins de near m du tracé, entre lo et hi m le long de l'itinéraire
+        (0 = position du camion). Renvoie (distance le long du tracé, 3e champ de l'objet ou None) ou None."""
+        hits = Router.all_along(grid, pts, x, z, lo, hi, near, 1)
+        return hits[0] if hits else None
+
+    @staticmethod
+    def all_along(grid, pts, x, z, lo, hi, near, most):
+        """les most premiers objets de la grille le long de l'itinéraire (même règle que first_along), dans l'ordre : [(distance, 3e champ)]."""
+        if not grid or len(pts) < 2:
+            return []
+        i0 = min(range(len(pts) - 1), key=lambda i: seg_dist(pts[i], pts[i + 1], x, z)[0])
+        _d, t = seg_dist(pts[i0], pts[i0 + 1], x, z)
+        acc = -t * math.dist(pts[i0], pts[i0 + 1])
+        while i0 > 0 and acc > lo:  # lo négatif : un peu en arrière du camion
+            i0 -= 1
+            acc -= math.dist(pts[i0], pts[i0 + 1])
+        out, seen = [], set()
+        for i in range(i0, len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            L = math.dist(a, b)
+            if acc > hi:
+                break
+            seg = []
+            for cx in range(int(min(a[0], b[0]) // 200) - 1, int(max(a[0], b[0]) // 200) + 2):
+                for cz in range(int(min(a[1], b[1]) // 200) - 1, int(max(a[1], b[1]) // 200) + 2):
+                    for o in grid.get((cx, cz), ()):
+                        dd, tt = seg_dist(a, b, o[0], o[1])
+                        at = acc + tt * L
+                        if dd < near and lo <= at <= hi and (o[0], o[1]) not in seen:
+                            seg.append((at, o))
+            for at, o in sorted(seg, key=lambda h: h[0]):
+                seen.add((o[0], o[1]))  # un objet proche de deux tronçons n'est compté qu'une fois
+                out.append((at, o[2] if len(o) > 2 else None))
+                if len(out) >= most:
+                    return out
+            acc += L
+        return out
+        i0 = min(range(len(pts) - 1), key=lambda i: seg_dist(pts[i], pts[i + 1], x, z)[0])
+        (_d, t), acc = seg_dist(pts[i0], pts[i0 + 1], x, z), 0.0
+        acc = -t * math.dist(pts[i0], pts[i0 + 1])
+        for i in range(i0, len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            L = math.dist(a, b)
+            if acc > ahead:
+                break
+            best = None
+            for cx in range(int(min(a[0], b[0]) // 200) - 1, int(max(a[0], b[0]) // 200) + 2):
+                for cz in range(int(min(a[1], b[1]) // 200) - 1, int(max(a[1], b[1]) // 200) + 2):
+                    for rx, rz in self.radars.get((cx, cz), ()):
+                        dd, tt = seg_dist(a, b, rx, rz)
+                        at = acc + tt * L
+                        if dd < near and at > 0 and (best is None or at < best):
+                            best = at
+            if best is not None and best <= ahead:
+                return round(best)
+            acc += L
+        return None
+
+    def net(self, x, z, r=NET_R):
+        """tronçons à moins de r du point : {nodes, edges [a, b, grande route 0|1]}, sommets renumérotés."""
+        xy, ids, nodes, edges, r2 = self.g.xy, {}, [], [], r * r
+        for cx in range(int((x - r) // gps.CELL), int((x + r) // gps.CELL) + 1):
+            for cz in range(int((z - r) // gps.CELL), int((z + r) // gps.CELL) + 1):
+                for k in self.g.grid.get((cx, cz), ()):
+                    if k in ids:
+                        continue
+                    ids[k] = 1
+        vid = {}
+        for k in ids:
+            a, b = self.g.edges[k][0], self.g.edges[k][1]
+            if min((xy[a][0] - x) ** 2 + (xy[a][1] - z) ** 2, (xy[b][0] - x) ** 2 + (xy[b][1] - z) ** 2) > r2:
+                continue
+            for v in (a, b):
+                if v not in vid:
+                    vid[v] = len(vid)
+                    nodes += [round(xy[v][0]), round(xy[v][1])]
+            edges += [vid[a], vid[b], self.big[k]]
+        poi = [[p["kind"] if p["kind"] != "city" else "village", p["name"], p["x"], p["z"]] for p in self.g.places
+               if (p["x"] - x) ** 2 + (p["z"] - z) ** 2 <= r2]
+        return {"nodes": nodes, "edges": edges, "poi": poi}
+
+
+    def overview(self):
+        """grande carte vue de loin : grandes routes de toute la carte, chaînes de tronçons fusionnées puis simplifiées
+        (Douglas-Peucker, OV_EPS), plus les villes (POI 'village' de zcBig). Calculée une fois, gardée compressée."""
+        if self._ov is None:
+            keep = {i for i, c in enumerate(self.g.classes) if c in OV_CLASSES}
+            adj = {}
+            for k, e in enumerate(self.g.edges):
+                if e[4] in keep and e[0] != e[1]:
+                    w = self.big[k] if self.g.classes[e[4]] != "secondary" else 0
+                    adj.setdefault(e[0], []).append((e[1], k, w))
+                    adj.setdefault(e[1], []).append((e[0], k, w))
+            xy, seen, vid, nodes, edges = self.g.xy, set(), {}, [], []
+
+            def node(v):
+                if v not in vid:
+                    vid[v] = len(vid)
+                    nodes.extend((round(xy[v][0]), round(xy[v][1])))
+                return vid[v]
+
+            def walk(v, n, k, w):  # suit la chaîne tant que le sommet n'a que deux voisins de même rang
+                chain = [v, n]
+                seen.add(k)
+                while len(adj[n]) == 2:
+                    nxt = [t for t in adj[n] if t[1] not in seen]
+                    if not nxt or nxt[0][2] != w:
+                        break
+                    n, k, _ = nxt[0]
+                    seen.add(k)
+                    chain.append(n)
+                return chain
+
+            for v in adj:
+                for n, k, w in adj[v]:
+                    if k in seen:
+                        continue
+                    ch = walk(v, n, k, w)
+                    ids = [node(ch[i]) for i in rdp([xy[i] for i in ch], OV_EPS)]
+                    for i in range(len(ids) - 1):
+                        if ids[i] != ids[i + 1]:
+                            edges += [ids[i], ids[i + 1], w]
+            poi = [["village", c[0], c[1], c[2]] for c in self.cities.values()]
+            cells = set()  # numéros d'autoroutes et routes européennes : un par nom et par case de 3 km
+            for p in self.g.places:
+                ref = p["name"].split("_", 1)[-1] if p["kind"] == "road" else ""
+                if ref[:1] in ("a", "e", "m", "i") and (p["name"], round(p["x"] / 3000), round(p["z"] / 3000)) not in cells:
+                    cells.add((p["name"], round(p["x"] / 3000), round(p["z"] / 3000)))
+                    poi.append(["road", p["name"], round(p["x"]), round(p["z"])])
+            d = {"nodes": nodes, "edges": edges, "poi": poi}
+            self._ov = gzip.compress(json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        return self._ov
+
+
+def road_ref(name):
+    """fr_a31 -> A31"""
+    return name.split("_", 1)[-1].upper()
+
+
+def rdp(pts, eps):
+    """Douglas-Peucker itératif : indices des points gardés (premier et dernier compris), tracé à moins de eps."""
+    if len(pts) < 3:
+        return list(range(len(pts)))
+    keep, stack = {0, len(pts) - 1}, [(0, len(pts) - 1)]
+    while stack:
+        i, j = stack.pop()
+        (x1, z1), (x2, z2) = pts[i], pts[j]
+        dx, dz = x2 - x1, z2 - z1
+        L = math.hypot(dx, dz) or 1e-9
+        best, at = eps, None
+        for m in range(i + 1, j):
+            d = abs(dz * (pts[m][0] - x1) - dx * (pts[m][1] - z1)) / L
+            if d > best:
+                best, at = d, m
+        if at is not None:
+            keep.add(at)
+            stack += [(i, at), (at, j)]
+    return sorted(keep)
+
+
+def seg_dist(a, b, x, z):
+    """(distance de (x, z) au segment ab, position 0..1 du pied)."""
+    vx, vz = b[0] - a[0], b[1] - a[1]
+    L2 = vx * vx + vz * vz or 1e-9
+    t = max(0.0, min(1.0, ((x - a[0]) * vx + (z - a[1]) * vz) / L2))
+    return math.hypot(a[0] + t * vx - x, a[1] + t * vz - z), t
+
+
+def to_view(d):
+    """État du plugin -> objet M de zcMini (repère AC EVO : avant = (-sin h, cos h)).
+    SCS : cap en fraction de tour, 0 = nord (-z), sens anti-horaire, avant = (-sin 2πf, -cos 2πf), d'où h = π - 2πf."""
+    if d is None:
+        return {"ok": False}
+    m = {
+        "ok": True, "paused": bool(d["paused"]),
+        "car": [d["x"], d["z"]], "heading": math.pi - 2 * math.pi * d["heading"],
+        "speed": round(abs(d["speed"]) * 3.6), "limit": max(0, round(d["speed_limit"] * 3.6)),
+        "remaining": d["nav_distance"] if d["nav_distance"] > 1 else 0,
+        # navigation.time du SDK : secondes réelles estimées par le GPS du jeu (à confirmer en jeu)
+        "eta_s": d["nav_time"] if d["nav_time"] > 0 else None,
+        "game_time": d["game_time"],
+        # GPS du jeu : distance en km du jeu (carte à l'échelle ~1:19 hors villes) et durée en temps de jeu (mesuré le 12/12/2026 :
+        # 211,3 km et 11 924 s pour 12,1 km de route du monde) ; la page les affiche, nos distances de manœuvre restent en mètres du monde
+        "game_m": d["nav_distance"] if d["nav_distance"] > 1 else None,
+        "game_s": d["nav_time"] if d["nav_time"] > 0 else None,
+    }
+    if "rest_stop" in d:  # plugin v2 : ordinateur de bord
+        def wear(*ks):
+            v = [d[k] for k in ks if d[k] >= 0]
+            return round(max(v) * 100) if v else None
+        b = {"rest_min": d["rest_stop"] if d["rest_stop"] != 0x7FFFFFFF else None,
+             "break_min": d["mandatory_break"] if d["mandatory_break"] != 0x7FFFFFFF else None,
+             "fuel": round(d["fuel"]) if d["fuel"] >= 0 else None,
+             "fuel_pct": round(100 * d["fuel"] / d["fuel_capacity"]) if d["fuel"] >= 0 and d["fuel_capacity"] > 0 else None,
+             "range_km": round(d["fuel_range"]) if d["fuel_range"] >= 0 else None,
+             "truck": wear("wear_engine", "wear_transmission", "wear_cabin", "wear_chassis", "wear_wheels"),
+             "trailer": wear("trailer_wear_chassis", "trailer_wear_body", "trailer_wear_wheels") if d["trailer_connected"] else None,
+             "cargo": round(d["cargo_damage"] * 100) if d["cargo_damage"] >= 0 and d["on_job"] else None}
+        m["bord"] = b
+    if d["on_job"]:
+        m["job"] = {k: d[k] for k in ("src_city", "src_company", "dst_city", "dst_company", "cargo", "income",
+                                      "delivery_time", "planned_km", "cargo_mass")}
+    return m
+
+
+class Replay:
+    """essai sans le jeu sur la vraie carte : un camion roule à 80 km/h d'une entreprise à une autre le long de l'itinéraire calculé."""
+
+    def __init__(self, router, src, dst, speed=22.2):
+        self.r, self.v, self.t0 = router, speed, time.time()
+        a = [s for t in router.by_name[norm(src[0])] for s in router.companies.get(t, []) if norm(router.cities.get(s[2], [""])[0]) == norm(src[1])][0]
+        self.job = dict(src_city=src[1], src_company=src[0], dst_city=dst[1], dst_company=dst[0])
+        b = router.depot(dst[0], dst[1], a[3], a[4])
+        r = router.g.route((a[3], a[4]), b)
+        self.pts, acc = r["points"], [0.0]
+        for (x1, z1), (x2, z2) in zip(self.pts, self.pts[1:]):
+            acc.append(acc[-1] + math.hypot(x2 - x1, z2 - z1))
+        self.acc = acc
+
+    def read(self):
+        s = ((time.time() - self.t0) * self.v) % self.acc[-1]
+        i = max(0, min(len(self.pts) - 2, next((k for k, a in enumerate(self.acc) if a > s), len(self.acc) - 1) - 1))
+        (x1, z1), (x2, z2) = self.pts[i], self.pts[i + 1]
+        L = (self.acc[i + 1] - self.acc[i]) or 1e-9
+        f = (s - self.acc[i]) / L
+        fx, fz = (x2 - x1) / L, (z2 - z1) / L  # avant = (-sin 2πh, -cos 2πh)
+        return {"paused": 0, "x": x1 + f * (x2 - x1), "z": z1 + f * (z2 - z1), "heading": (math.atan2(-fx, -fz) / (2 * math.pi)) % 1,
+                "speed": self.v, "speed_limit": 22.2, "nav_distance": 0, "nav_time": 0, "game_time": 1000 + int(time.time() - self.t0) // 6,
+                "on_job": 1, "cargo": "Sirop d’érable", "income": 3630, "delivery_time": 1500, "planned_km": round(self.acc[-1] / 1000 * 19),
+                "cargo_mass": 18000, **self.job, **demo_bord(time.time() - self.t0)}
+
+
+def demo_bord(t):
+    """champs du plugin v2 pour les démos (pause, carburant, usure)."""
+    return {"rest_stop": 380 - int(t) % 380, "mandatory_break": 0x7FFFFFFF, "fuel": 412.0, "fuel_range": 905.0, "fuel_capacity": 700.0,
+            "wear_engine": 0.02, "wear_transmission": 0.01, "wear_cabin": 0.04, "wear_chassis": 0.03, "wear_wheels": 0.06,
+            "trailer_connected": 1, "trailer_wear_chassis": 0.08, "trailer_wear_body": 0.12, "trailer_wear_wheels": 0.02, "cargo_damage": 0.015}
+
+
+class Demo:
+    def read(self):
+        t = time.time() / 20
+        return {"paused": 0, "x": -22300 + 300 * math.cos(t), "z": 16600 - 300 * math.sin(t),
+                "heading": (t / (2 * math.pi)) % 1, "speed": 16.7, "speed_limit": 13.9 if int(t) % 2 else -1,
+                "nav_distance": 12000 - (time.time() * 10) % 12000, "nav_time": 900, "game_time": 1000 + int(time.time()) % 600,
+                "on_job": 1, "src_city": "Dijon", "src_company": "Agrominta", "dst_city": "Lyon", "dst_company": "Fattoria Felice",
+                "cargo": "Sirop d’érable", "income": 3630, "delivery_time": 1500, "planned_km": 190, "cargo_mass": 18000, **demo_bord(time.time())}
+
+
+GAME_EXE = {"eurotrucks2.exe": "ets2", "amtrucks.exe": "ats"}
+
+
+class Maps:
+    """une carte par jeu ({jeu: chemin}) ; celle du jeu lancé, chargée à la première demande.
+    Le plugin ne dit pas quel jeu tourne : on regarde les processus (tasklist, toutes les 10 s).
+    shortcut: lire game_id dans le plugin quand on retouchera la DLL."""
+
+    def __init__(self, paths):
+        self.paths = {g: p for g, p in paths.items() if os.path.exists(p)}
+        self.loaded, self.game, self.t = {}, None, 0.0
+        self.lock = threading.Lock()
+
+    def set(self, g, path):
+        """carte (re)faite pendant que le serveur tourne : remplace l'ancienne, rechargée à la prochaine demande."""
+        with self.lock:
+            self.paths = {**self.paths, g: path}  # dictionnaire remplacé d'un coup : lu sans verrou ailleurs
+            self.loaded.pop(g, None)
+
+    def running(self):
+        if len(self.paths) <= 1:
+            return next(iter(self.paths), None)
+        if time.time() - self.t > 10:
+            self.t = time.time()
+            try:
+                out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=5,
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.lower()
+                self.game = next((g for exe, g in GAME_EXE.items() if f'"{exe}"' in out), self.game)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        return self.game
+
+    def get(self):
+        g = self.running()
+        if g is None:
+            return None
+        with self.lock:
+            if g not in self.loaded:
+                try:
+                    self.loaded[g] = Router(self.paths[g])
+                    self.loaded[g].game = g
+                    print(f"carte {g} : {self.paths[g]}", flush=True)
+                except (OSError, ValueError, KeyError) as e:
+                    print(f"carte {g} illisible ({e}) : guidage sans itinéraire", flush=True)
+                    self.loaded[g] = None
+                if self.loaded[g]:  # vue d'ensemble prête avant la première ouverture de la grande carte
+                    threading.Thread(target=self.loaded[g].overview, daemon=True).start()
+            return self.loaded[g]
+
+
+SEC = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+}
+CSP = ("default-src 'none'; script-src 'nonce-{n}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+PHONE = ("/", "/index.html", "/state", "/net", "/overview")  # réservé aux appareils appairés (et à ce PC)
+MAX_BODY = 2048
+
+
+class Affichage:
+    """ce que montrent les téléphones, choisi sur la page du PC : genres de lieux masqués et vue (guidage ou carte). Gardé dans affichage.json."""
+    VUES = ("guidage", "carte")
+
+    def __init__(self, path):
+        with open(os.path.join(HERE, "lieux.js"), encoding="utf-8") as f:
+            self.genres = re.findall(r"\['(\w+)','[^']+','#", f.read())
+        self.path, self.lock = path, threading.Lock()
+        self.d = {"masques": [], "vue": "guidage"}
+        try:
+            with open(path, encoding="utf-8") as f:
+                self.d = self._lire(json.load(f)) or self.d
+        except (OSError, ValueError):
+            pass
+
+    def _lire(self, d):
+        """choix valides de d ; None si d n'a pas la bonne forme."""
+        if not isinstance(d, dict) or not isinstance(d.get("masques"), list) or d.get("vue") not in self.VUES:
+            return None
+        return {"masques": [g for g in self.genres if g in d["masques"]], "vue": d["vue"]}
+
+    def regler(self, d):
+        n = self._lire(d)
+        if n is None:
+            return False
+        with self.lock:
+            self.d = n
+            try:
+                os.makedirs(os.path.dirname(self.path), exist_ok=True)
+                with open(self.path + ".tmp", "w", encoding="utf-8") as f:
+                    json.dump(n, f)
+                os.replace(self.path + ".tmp", self.path)
+            except OSError as e:
+                print(f"affichage : choix non enregistré ({e}), gardé jusqu'à l'arrêt", flush=True)
+        return True
+
+
+def _page(name, minimap=False):
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        html = f.read()
+    if minimap:
+        with open(MINIMAP, encoding="utf-8") as f:
+            html = html.replace("/*MINIJS*/", f.read().replace("</", "<\\/"), 1)
+    if "/*LIEUXJS*/" in html:
+        with open(os.path.join(HERE, "lieux.js"), encoding="utf-8") as f:
+            html = html.replace("/*LIEUXJS*/", f.read().replace("</", "<\\/"), 1)
+    return html
+
+
+def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=None):
+    """pairing : appareils autorisés (pairing.Pairing) ; hooks : lanceur (fenêtre, zone de notification, mise à jour), facultatif."""
+    import pairing as P
+    pages = {"gps": _page("gps.html", True), "pair": _page("pair.html"), "pc": _page("pc.html")}
+    lock = threading.Lock()  # Navigator n'est pas prévu pour deux requêtes à la fois
+
+    class H(BaseHTTPRequestHandler):
+        server_version = "ZGPS"
+        sys_version = ""
+        protocol_version = "HTTP/1.0"
+
+        def log_message(self, *a):
+            pass
+
+        def _send(self, body, code=200, ctype="application/json", extra=None, enc=None, nonce=None):
+            b = body if isinstance(body, bytes) else body.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            if enc:
+                self.send_header("Content-Encoding", enc)
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "no-store")
+            for k, v in SEC.items():
+                self.send_header(k, v)
+            self.send_header("Content-Security-Policy", CSP.format(n=nonce or secrets.token_urlsafe(12)))
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(b)
+
+        def _html(self, key):
+            n = secrets.token_urlsafe(16)
+            return self._send(pages[key].replace("<script>", f'<script nonce="{n}">'), ctype="text/html; charset=utf-8", nonce=n)
+
+        def _json(self, obj, code=200, extra=None):
+            return self._send(json.dumps(obj, ensure_ascii=False), code, "application/json; charset=utf-8", extra)
+
+        def _guard(self):
+            """vrai si la requête peut continuer ; sinon la réponse de refus est déjà partie."""
+            ip = self.client_address[0]
+            if not P.is_local_client(ip):
+                self._send("refusé : réseau local seulement", 403, "text/plain; charset=utf-8")
+                return False
+            if not P.host_ok(self.headers.get("Host")):
+                self._send("hôte refusé", 400, "text/plain; charset=utf-8")
+                return False
+            return True
+
+        def _local(self):
+            return P.is_loopback(self.client_address[0])
+
+        def _admin(self):
+            """page du PC : depuis ce PC seulement, avec l'en-tête X-ZGPS (un site web ne peut pas l'envoyer à localhost sans pré-vol CORS, que l'on refuse)."""
+            return self._local() and self.headers.get("X-ZGPS") == "pc"
+
+        def _body(self):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if not 0 < n <= MAX_BODY or "json" not in (self.headers.get("Content-Type") or ""):
+                    if 0 < n <= 65536:
+                        self.rfile.read(n)  # lu et jeté : la réponse 400 arrive au lieu d'une connexion coupée
+                    return None
+                d = json.loads(self.rfile.read(n))
+                return d if isinstance(d, dict) else None
+            except (ValueError, OSError):
+                return None
+
+        def do_OPTIONS(self):  # pré-vol CORS : jamais accordé
+            self._send("", 403, "text/plain")
+
+        def do_GET(self):
+            if not self._guard():
+                return
+            path, _, qs = self.path.partition("?")
+            if path == "/p":
+                return self._html("pair")
+            if path == "/manifest.webmanifest":
+                return self._send(MANIFEST, ctype="application/manifest+json")
+            if path == "/ca.crt" and ca:  # autorité locale à installer sur le téléphone (certificat public, sans secret)
+                import tlscert
+                return self._send(tlscert.ca_der(ca), ctype="application/x-x509-ca-cert", extra={"Content-Disposition": 'attachment; filename="GPS-Zyphro.crt"'})
+            if path in ("/icon.png", "/apple-touch-icon.png"):
+                return self._send(icon_png(), ctype="image/png", extra={"Cache-Control": "max-age=86400"})
+            if path == "/pc" or path.startswith("/api/pc/"):
+                return self._get_admin(path)
+            if path in PHONE:
+                if not (self._local() or pairing.check_cookie(self.headers.get("Cookie"), self.client_address[0])):
+                    if path in ("/", "/index.html"):
+                        return self._send("", 302, "text/plain", {"Location": "/p"})
+                    return self._json({"erreur": "appareil non autorisé"}, 401)
+                return self._get_phone(path, qs)
+            return self._json({"erreur": "introuvable"}, 404)
+
+        def _get_admin(self, path):
+            if not self._local():
+                return self._json({"erreur": "réservé au PC du jeu"}, 403)
+            if path == "/pc":
+                return self._html("pc")
+            if not self._admin():
+                return self._json({"erreur": "en-tête manquant"}, 403)
+            if path == "/api/pc/status":
+                inv = pairing.current_invite()
+                ip = lan_ip()
+                sch = "https" if ca else "http"
+                url = f"{sch}://{ip}:{port}/p#{inv['token']}"
+                st = pairing.snapshot()
+                if ca:
+                    import tlscert
+                    st["tls"] = {"empreinte": tlscert.fingerprint(ca), "ca": f"{sch}://{ip}:{port}/ca.crt"}
+                st.update(invite={"url": f"{sch}://{ip}:{port}/", "code": inv["code"], "reste": int(inv["exp"] - time.time()), "qr": qr.svg(url, 240)},
+                          lan=ip != "127.0.0.1", jeu=maps.running(),
+                          cartes=sorted(maps.paths), affichage=affichage.d, telemetrie=bool(to_view(source.read()).get("ok")))
+                if hooks:
+                    st.update(hooks.status())
+                return self._json(st)
+            return self._json({"erreur": "introuvable"}, 404)
+
+        def _get_phone(self, path, qs):
+            enc = None
+            router = maps.get() if path in ("/state", "/net", "/overview") else None
+            if path in ("/", "/index.html"):
+                return self._html("gps")
+            if path == "/state":
+                m = to_view(source.read())
+                m["affichage"] = affichage.d
+                if router and m.get("ok"):
+                    m["game"] = router.game
+                    with lock:
+                        router.update(m, time.time())
+                return self._json(m)
+            if path == "/net" and router:
+                q = dict(p.split("=", 1) for p in qs.split("&") if "=" in p)
+                try:
+                    x, z = float(q["x"]), float(q["z"])
+                    r = min(NET_RMAX, max(500.0, float(q.get("r", NET_R))))
+                except (KeyError, ValueError):
+                    return self._json({"erreur": "paramètres"}, 400)
+                if not (math.isfinite(x) and math.isfinite(z) and math.isfinite(r)):
+                    return self._json({"erreur": "paramètres"}, 400)
+                body = json.dumps(router.net(x, z, r), separators=(",", ":")).encode("utf-8")
+                if "gzip" in self.headers.get("Accept-Encoding", "") and len(body) > 50000:
+                    body, enc = gzip.compress(body, 5), "gzip"
+                return self._send(body, enc=enc)
+            if path == "/overview" and router:
+                if "gzip" in self.headers.get("Accept-Encoding", ""):
+                    return self._send(router.overview(), enc="gzip")
+                return self._send(gzip.decompress(router.overview()))
+            return self._json({"erreur": "pas de carte"}, 404)
+
+        def do_POST(self):
+            if not self._guard():
+                return
+            path = self.path.partition("?")[0]
+            ip = self.client_address[0]
+            d = self._body()
+            if d is None:
+                return self._json({"erreur": "requête invalide"}, 400)
+            if path == "/api/pair":
+                code, r = pairing.start(ip, self.headers.get("User-Agent"), d.get("t"), d.get("code"))
+                return self._json(r, code)
+            if path == "/api/pair/wait":
+                r, cookie = pairing.wait(d.get("rid"), d.get("secret"))
+                return self._json(r, 200, {"Set-Cookie": pairing.cookie_header(cookie)} if cookie else None)
+            if not path.startswith("/api/pc/"):
+                return self._json({"erreur": "introuvable"}, 404)
+            if not self._admin():
+                return self._json({"erreur": "réservé au PC du jeu"}, 403)
+            act = path[8:]
+            if act == "decide":
+                ok = pairing.decide(str(d.get("rid", "")), d.get("allow") is True, d.get("name"))
+            elif act == "revoke":
+                ok = pairing.revoke(str(d.get("id", "")))
+            elif act == "rename":
+                ok = pairing.rename(str(d.get("id", "")), d.get("name"))
+            elif act == "invite":
+                ok = bool(pairing.current_invite(force=True))
+            elif act == "affichage":
+                ok = affichage.regler(d)
+            elif hooks and act in hooks.ACTIONS:
+                ok = hooks.action(act, d)
+            else:
+                return self._json({"erreur": "introuvable"}, 404)
+            return self._json({"ok": bool(ok)}, 200 if ok else 409)
+    return H
+
+
+def lan_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))  # aucun paquet envoyé : sert seulement à choisir l'interface
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+MANIFEST = json.dumps({
+    "name": "GPS Zyphro (ETS2 / ATS)", "short_name": "GPS Zyphro", "start_url": "/", "scope": "/", "display": "fullscreen", "orientation": "any",
+    "background_color": "#16202b", "theme_color": "#16202b",
+    "icons": [{"src": "/icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"}]}, ensure_ascii=False)
+_ICON = []
+
+
+def icon_png(n=192):
+    """icône de l'écran d'accueil (logo Zyphro : carré sombre, Z blanc, bande rouge), fabriquée sans bibliothèque d'images."""
+    if _ICON:
+        return _ICON[0]
+    import struct
+    import zlib
+    rows = []
+    for y in range(n):
+        row = bytearray([0])
+        v = y / n
+        for x in range(n):
+            u = x / n
+            px = (22, 32, 43)
+            if 0.25 < u < 0.75 and (0.26 < v < 0.36 or 0.64 < v < 0.74):
+                px = (255, 255, 255)  # barres du Z
+            elif 0.26 <= v <= 0.74 and abs((u - 0.25) - (0.74 - v) * (0.5 / 0.48)) < 0.065 and 0.25 < u < 0.75:
+                px = (255, 255, 255)  # diagonale du Z
+            if 0.80 < v < 0.86 and 0.25 < u < 0.75:
+                px = (230, 57, 70)  # bande rouge
+            row += bytes(px)
+        rows.append(bytes(row))
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
+    _ICON.append(png)
+    return png
+
+
+class Server(ThreadingHTTPServer):
+    """serveur du GPS : HTTPS si un contexte TLS est donné. La poignée de main TLS se fait dans le fil de la requête (un client lent ne bloque pas
+    les autres) ; une requête en HTTP simple sur le même port est renvoyée vers HTTPS."""
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"  # Windows : SO_REUSEADDR laisserait un second GPS prendre le même port
+
+    def __init__(self, addr, handler, ctx=None):
+        super().__init__(addr, handler)
+        self.ctx = ctx
+
+    def handle_error(self, request, client_address):
+        """client parti, certificat refusé, délai dépassé : rien à journaliser ; une vraie erreur du GPS, si."""
+        import ssl
+        e = sys.exc_info()[1]
+        if isinstance(e, (ConnectionError, TimeoutError, ssl.SSLError, socket.timeout)):
+            return
+        import traceback
+        traceback.print_exc()
+
+    def finish_request(self, request, client_address):
+        import pairing as P
+        request.settimeout(20)
+        if not P.is_local_client(client_address[0]):
+            return
+        if self.ctx is None:
+            return self.RequestHandlerClass(request, client_address, self)
+        try:
+            first = request.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return
+        if first != b"\x16":  # pas une poignée de main TLS : sans doute http:// tapé à la main
+            return self._redirect(request)
+        import ssl
+        try:
+            tls = self.ctx.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return
+        try:
+            self.RequestHandlerClass(tls, client_address, self)
+        finally:
+            try:
+                tls.close()
+            except OSError:
+                pass
+
+    def _redirect(self, request):
+        import pairing as P
+        try:
+            head = request.recv(4096).decode("latin-1")
+        except OSError:
+            return
+        line = head.split("\r\n", 1)[0].split(" ")
+        host = next((l.split(":", 1)[1].strip() for l in head.split("\r\n")[1:] if l.lower().startswith("host:")), "")
+        path = line[1] if len(line) > 2 and line[1].startswith("/") else "/"
+        if not P.host_ok(host):
+            return
+        loc = f"https://{host}{path}".replace("\r", "").replace("\n", "")
+        try:
+            request.sendall(f"HTTP/1.0 301 Moved Permanently\r\nLocation: {loc}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode("latin-1", "replace"))
+        except OSError:
+            pass
+
+
+def lan_ips():
+    """adresses IPv4 privées de ce PC (celles que le téléphone peut joindre), l'interface par défaut en premier."""
+    import pairing as P
+    first = lan_ip()
+    ips = {first}
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except OSError:
+        pass
+    ok = [i for i in ips if P.is_local_client(i) and not P.is_loopback(i)]
+    return sorted(ok, key=lambda i: i != first)
+
+
+def make_server(port, source, maps, data_dir, hooks=None, on_request=None, bind="0.0.0.0", tls=True):
+    """serveur prêt à tourner (serve_forever) et ses appareils autorisés. tls : HTTPS avec les certificats de data_dir/tls (faits au besoin)."""
+    import pairing as P
+    pairing = P.Pairing(os.path.join(data_dir, "appareils.json"), on_request=on_request)
+    ctx = ca = None
+    if tls:
+        import ssl
+        import tlscert
+        try:
+            crt, key, ca = tlscert.ensure(os.path.join(data_dir, "tls"), lan_ips())
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+            ctx.load_cert_chain(crt, key)
+        except (OSError, ValueError, ssl.SSLError) as e:
+            print(f"HTTPS impossible ({e}) : le GPS reste en HTTP", flush=True)
+            ctx = ca = None
+    srv = Server((bind, port), make_handler(source, maps, pairing, Affichage(os.path.join(data_dir, "affichage.json")), hooks, port, ca), ctx)
+    srv.scheme = "https" if ctx else "http"
+    return srv, pairing
+
+
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=9765)
+    ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--map", action="append", metavar="[JEU=]CHEMIN",
+                    help="carte construite par build_map.py ; JEU = ets2 ou ats (répétable). Défaut : gps_map_ets2.json et gps_map_ats.json à côté")
+    ap.add_argument("--replay", nargs=4, metavar=("ENTREPRISE", "VILLE", "ENTREPRISE", "VILLE"), help="démo sur la vraie carte, d'un dépôt à l'autre")
+    ap.add_argument("--http", action="store_true", help="sans HTTPS (essais)")
+    ap.add_argument("--data", default=os.path.join(HERE, "donnees"), help="dossier des appareils autorisés (appareils.json)")
+    return ap.parse_args(argv)
+
+
+def build(a):
+    """cartes et source de télémétrie d'après les arguments."""
+    paths = {g: os.path.join(HERE, f"gps_map_{g}.json") for g in ("ets2", "ats")}
+    if a.map:
+        paths = dict((m.split("=", 1) if "=" in m and m.split("=", 1)[0] in ("ets2", "ats") else ("ets2", m)) for m in a.map)
+    maps = Maps(paths)
+    print("cartes : " + (", ".join(f"{g} ({p})" for g, p in maps.paths.items()) or "aucune (pas d'itinéraire, seulement la position)"), flush=True)
+    if a.replay:
+        source = Replay(maps.get(), a.replay[:2], a.replay[2:])
+    elif a.demo:
+        source = Demo()
+    else:
+        from telemetry import Telemetry
+        source = Telemetry()
+    return source, maps
+
+
+def main(argv=None):
+    a = parse_args(argv)
+    source, maps = build(a)
+    srv, _ = make_server(a.port, source, maps, a.data, tls=not a.http)
+    print(f"GPS Zyphro : ouvrir {srv.scheme}://{lan_ip()}:{a.port}/ sur la tablette ou le téléphone, et la page d'appairage {srv.scheme}://localhost:{a.port}/pc sur ce PC (Ctrl+C pour arrêter)")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

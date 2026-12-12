@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16202b">
+<title>GPS Zyphro</title>
+<style>
+html,body{margin:0;height:100%;background:#16202b;color:#e8eef5;font-family:Rajdhani,system-ui,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100dvh}
+#job{flex:none;display:flex;align-items:center;gap:1rem;padding:.6rem 1rem;padding-top:max(.6rem,env(safe-area-inset-top));background:#0d141c;border-bottom:1px solid #26323f;font-size:clamp(14px,2.4vw,22px);line-height:1.2}
+#job .to{flex:1;min-width:0}
+#job .to b{display:block;font-size:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#job .to span{color:#9fb0c3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#job .num{text-align:right;white-space:nowrap}
+#job .num b{display:block;font-size:1.2em;color:#3ddc84}
+#job .num span{color:#9fb0c3}
+#job .late b{color:#ff6b6b}
+@media (max-width:600px){#job{flex-wrap:wrap;gap:.2rem 1rem}#job .to{flex-basis:100%}#job .num{text-align:left}}
+#bord{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:.35rem 1.2rem;padding:.4rem 1rem;background:#111a23;border-bottom:1px solid #26323f;font:600 clamp(14px,2.2vw,19px)/1.2 Rajdhani,system-ui,sans-serif;color:#c9d1db}
+#bord .it{display:flex;align-items:center;gap:.45em;white-space:nowrap}#bord svg{width:1.35em;height:1.35em;flex:none}
+#bord b{color:#e8eef5}#bord .warn b{color:#ffb74d}#bord .bad b{color:#ff6b6b}
+#bord .bars{display:flex;gap:.9rem;margin-left:auto}#bord .bar{display:flex;flex-direction:column;gap:.15em;min-width:4.6em;font-size:.82em;color:#9fb0c3}
+#bord .bar i{display:block;height:.38em;border-radius:.2em;background:#26323f;overflow:hidden}#bord .bar i s{display:block;height:100%;background:#3ddc84}
+#bord .bar.warn i s{background:#ffb74d}#bord .bar.bad i s{background:#ff6b6b}
+@media (max-width:600px){#bord .bars{margin-left:0;width:100%;justify-content:space-between}}
+#box{position:relative;flex:1;min-height:0}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:2rem;font-size:clamp(16px,3vw,26px);color:#9fb0c3;pointer-events:none}
+#big{position:absolute;inset:0;width:100%;height:100%;display:none;touch-action:none;cursor:grab;z-index:3}
+.mapbtn{position:absolute;right:1rem;z-index:4;min-width:3.2rem;min-height:3.2rem;padding:.5rem 1rem;border:1px solid #3a4856;border-radius:1.6rem;background:rgba(13,20,28,.92);color:#e8eef5;font:700 clamp(15px,2.4vw,20px)/1 Rajdhani,system-ui,sans-serif;cursor:pointer}
+.mapbtn:focus-visible{outline:3px solid #3ddc84;outline-offset:2px}
+#bfollow{top:1rem;display:none}
+#ahead{position:absolute;right:.8rem;top:calc(3% + 8.5rem);z-index:2;display:flex;flex-direction:column-reverse;gap:.5rem;pointer-events:none}
+#ahead .a{display:flex;align-items:center;justify-content:flex-end;gap:.45em;font:700 clamp(15px,2.6vw,22px)/1 Rajdhani,system-ui,sans-serif;color:#e8eef5;text-shadow:0 1px 3px #000}
+#ahead i{display:flex;align-items:center;justify-content:center;width:2.1em;height:2.1em;border-radius:50%;border:2px solid #fff;box-shadow:0 .15em .5em rgba(0,0,0,.5)}#ahead svg{width:68%;height:68%}
+body.big #ahead{display:none}
+@media (max-height:500px){#ahead{top:calc(3% + 4.2rem);gap:.3rem}#ahead .a:nth-child(n+4){display:none}}
+#radar{position:absolute;left:50%;top:calc(3% + 7rem);transform:translateX(-50%);z-index:2;display:none;align-items:center;gap:.5em;padding:.4em 1em;border-radius:2em;background:#ee6a3a;color:#fff;font:700 clamp(16px,3.4vw,28px)/1 Rajdhani,system-ui,sans-serif;box-shadow:0 .2em .8em rgba(0,0,0,.5)}
+#wake{position:absolute;left:1rem;max-width:calc(100% - 9rem);white-space:normal!important;bottom:calc(22% + 4.2rem);z-index:4;display:none;padding:.5em 1em;border-radius:2em;background:#26323f;color:#e8eef5;font:600 clamp(14px,2.6vw,18px)/1.2 Rajdhani,system-ui,sans-serif;white-space:nowrap}
+#road{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);z-index:2;display:none;padding:.15em .55em;border:2px solid #fff;border-radius:.35em;font:700 clamp(18px,3.6vw,30px)/1.1 Rajdhani,system-ui,sans-serif;box-shadow:0 .2em .6em rgba(0,0,0,.5)}
+@media (max-aspect-ratio:3/4){#road{bottom:calc(3% + 17vw)}}
+#ns{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+#pause{position:absolute;top:1rem;right:1rem;padding:.3rem .8rem;border-radius:1rem;background:#26323f;color:#c9d1db;font-weight:600;display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="job" hidden></div>
+  <div id="bord" hidden aria-label="Ordinateur de bord"></div>
+  <div id="box"><canvas id="cv"></canvas><div id="msg">Connexion…</div><div id="pause">Pause</div><div id="radar" role="status"></div><div id="road" aria-label="Route actuelle"></div><div id="ahead" aria-label="Lieux à venir sur l’itinéraire"></div>
+    <canvas id="big" aria-label="Grande carte : glisser pour déplacer, pincer ou molette pour zoomer"></canvas>
+    <button id="bfollow" class="mapbtn" type="button">Recentrer</button>
+    <div id="wake" role="status">Touche l’écran pour le garder allumé</div></div>
+<video id="ns" muted playsinline aria-hidden="true"></video>
+</div>
+<script>window.ZC_GPS='/gps';</script>
+<script>
+/*MINIJS*/
+</script>
+<script>
+/*LIEUXJS*/
+</script>
+<script>
+var cv=document.getElementById('cv'),job=document.getElementById('job'),msg=document.getElementById('msg'),pause=document.getElementById('pause'),M=null,GAME=null,lastJob='',NET=null,netAt=null,netBusy=0;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function money(v){return v.toLocaleString('fr-FR')+' €'}
+function gameClock(m){var d=Math.floor(m/1440)%7,h=Math.floor(m/60)%24,mi=m%60;return ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'][d]+' '+('0'+h).slice(-2)+':'+('0'+mi).slice(-2)}
+function drawJob(S){var J=S.job;if(!J){job.hidden=true;lastJob='';return}
+  var left=J.delivery_time-S.game_time,key=JSON.stringify([J,Math.floor(left/10)]);if(key===lastJob)return;lastJob=key;
+  var lh=Math.abs(left),txt=(left<0?'Retard ':'Reste ')+Math.floor(lh/60)+' h '+('0'+lh%60).slice(-2);
+  job.innerHTML='<div class="to"><b>'+esc(J.dst_company||J.dst_city)+' · '+esc(J.dst_city)+'</b><span>'+esc(J.cargo)+(J.cargo_mass?' · '+Math.round(J.cargo_mass/1000)+' t':'')+' — depuis '+esc(J.src_city)+'</span></div>'+
+    '<div class="num'+(left<0?' late':'')+'"><b>Limite '+gameClock(J.delivery_time)+'</b><span>'+(left<0?'en retard de ':'encore ')+txt.replace(/^(Retard|Reste) /,'')+'</span></div><div class="num"><b>'+money(J.income)+'</b><span>'+J.planned_km+' km au total</span></div>';job.hidden=false}
+/* unités du jeu : la carte est à l'échelle ~1:19 ; le GPS du jeu donne sa distance (km du jeu) et sa durée (temps de jeu).
+   Arrivée et distances longues comme le jeu ; manœuvres et radars en mètres du monde (ce que l'on parcourt vraiment à la vitesse affichée). */
+function gkm(m){return m==null?'':m>=10000?Math.round(m/1000)+' km':m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.round(m/10)*10+' m'}
+function view(S){if(!S||!S.ok)return null;
+  return {car:S.car,heading:S.heading,speed:S.speed,limit:S.limit,route:S.route,goal:S.goal,state:S.state,next:S.next,after:S.after,dist_next:S.dist_next,remaining:S.remaining,eta_s:S.eta_s,to:S.to}}
+/* lieux à venir sur l'itinéraire (bord droit) : le plus proche en bas, 4 au plus */
+function drawAhead(S){var el=document.getElementById('ahead'),A=S.ok&&S.route&&S.ahead?S.ahead.filter(function(a){return !HIDE[a[0]]}).slice(0,4):[];
+  var key=JSON.stringify(A.map(function(a){return [a[0],gkm(a[1]*(S.scale||19))]}));if(key===el.dataset.k)return;el.dataset.k=key;
+  el.innerHTML=A.map(function(a){var st=ZST[a[0]]||['#697587'];return '<div class="a"><span>'+gkm(a[1]*(S.scale||19))+'</span><i style="background:'+st[0]+'" title="'+esc(KNAME[a[0]]||a[0])+'">'+picto(a[0])+'</i></div>'}).join('')}
+/* réseau autour du camion (rayon 3 km), redemandé après 1 km parcouru */
+function needNet(S){if(!S.ok||netBusy)return;var c=S.car;if(netAt&&Math.hypot(c[0]-netAt[0],c[1]-netAt[1])<1000)return;netBusy=1;
+  fetch('/net?x='+Math.round(c[0])+'&z='+Math.round(c[1])).then(function(r){return r.ok?r.json():null}).then(function(d){if(d){NET=d;netAt=c}}).catch(function(){}).finally(function(){netBusy=0})}
+function tick(){fetch('/state',{cache:'no-store'}).then(function(r){return r.json()}).then(function(S){
+  affichage(S.affichage);
+  if(S.ok&&S.game&&S.game!==GAME){if(GAME){OV=DET=NET=null;netAt=detAt=null;if(BIG)loadOv()}GAME=S.game}M=view(S);msg.style.display=S.ok?'none':'';msg.textContent=S.ok?'':'En attente du jeu : lance ETS2 ou ATS et monte dans le camion.';
+  pause.style.display=S.ok&&S.paused?'block':'none';var rd=document.getElementById('radar');if(S.ok&&S.radar!=null&&!BIG){rd.style.display='flex';rd.textContent='Radar · '+zcDist(S.radar)}else rd.style.display='none';var ro=document.getElementById('road'),RL=S.ok&&!BIG&&!HIDE.road&&zcRoadLabel(S.road);if(RL){ro.style.display='block';ro.textContent=RL.t;ro.style.background=RL.col[0];ro.style.color=RL.col[1]}else ro.style.display='none';drawBord(S);drawAhead(S);if(S.ok){drawJob(S);needNet(S)}else job.hidden=true}).catch(function(){M=null;msg.style.display='';msg.textContent='Serveur GPS injoignable : vérifie qu’il tourne sur le PC.'})
+  .finally(function(){setTimeout(tick,200)})}
+/* ---- grande carte (zcBig) : nord en haut, glisser, pincer, molette ; suit le camion jusqu'au premier glisser ----
+   loin : vue d'ensemble de toute la carte (/overview, une fois) ; près : réseau détaillé autour du centre (/net?r=) */
+var big=document.getElementById('big'),bfollow=document.getElementById('bfollow'),BIG=false,
+  V={cx:0,cz:0,k:0.02},follow=true,OV=null,ovBusy=0,DET=null,detAt=null,detBusy=0,PTR={},pinch=null,needFit=false;
+var KMIN=0.004,KMAX=3;
+function setBig(on){BIG=on;document.body.classList.toggle('big',on);big.style.display=on?'block':'none';
+  if(on){follow=true;needFit=true;V.k=Math.max(V.k,0.05);if(!OV&&!ovBusy)loadOv()}bfollow.style.display='none'}
+function fitRoute(){var q=M.route,a=1e9,b=-1e9,c=1e9,d=-1e9;q.concat([M.car]).forEach(function(p){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])});
+  var W=big.clientWidth||800,H=big.clientHeight||600;V.k=Math.max(KMIN,Math.min(0.6,0.85*Math.min(W/Math.max(200,b-a),H/Math.max(200,d-c))));V.cx=(a+b)/2;V.cz=(c+d)/2;follow=false;bfollow.style.display='block'}
+function loadOv(){ovBusy=1;fetch('/overview').then(function(r){return r.ok?r.json():null}).then(function(d){if(d)OV=d}).catch(function(){}).finally(function(){ovBusy=0})}
+function needDet(){if(detBusy)return;var r=Math.hypot(big.clientWidth,big.clientHeight)/2/V.k;if(r>8000)return;var R=Math.min(8000,Math.max(1500,r*1.5));
+  if(detAt&&Math.hypot(V.cx-detAt[0],V.cz-detAt[1])+r<detAt[2])return;detBusy=1;var at=[V.cx,V.cz,R];
+  fetch('/net?x='+Math.round(V.cx)+'&z='+Math.round(V.cz)+'&r='+Math.round(R)).then(function(r){return r.ok?r.json():null}).then(function(d){if(d){DET=d;detAt=at}}).catch(function(){}).finally(function(){detBusy=0})}
+function bigNet(){var r=Math.hypot(big.clientWidth,big.clientHeight)/2/V.k;if(DET&&detAt&&r<=8000&&Math.hypot(V.cx-detAt[0],V.cz-detAt[1])+r<=detAt[2])return DET;return OV||NET}
+function zoomAt(f,px,py){var k=Math.max(KMIN,Math.min(KMAX,V.k*f)),W=big.clientWidth,H=big.clientHeight;
+  if(px!=null){var wx=V.cx+(px-W/2)/V.k,wz=V.cz+(py-H/2)/V.k;V.cx=wx-(px-W/2)/k;V.cz=wz-(py-H/2)/k}V.k=k}
+function unfollow(){needFit=false;if(follow){follow=false;bfollow.style.display='block'}}
+big.addEventListener('pointerdown',function(e){big.setPointerCapture(e.pointerId);PTR[e.pointerId]=[e.offsetX,e.offsetY];var id=Object.keys(PTR);
+  if(id.length===2){var a=PTR[id[0]],b=PTR[id[1]];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),k:V.k}}});
+big.addEventListener('pointermove',function(e){var p=PTR[e.pointerId];if(!p)return;var id=Object.keys(PTR);
+  if(id.length===1){V.cx-=(e.offsetX-p[0])/V.k;V.cz-=(e.offsetY-p[1])/V.k;if(Math.abs(e.offsetX-p[0])+Math.abs(e.offsetY-p[1])>0)unfollow()}
+  PTR[e.pointerId]=[e.offsetX,e.offsetY];
+  if(id.length===2&&pinch){var a=PTR[id[0]],b=PTR[id[1]],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch.d>10)zoomAt(pinch.k*d/pinch.d/V.k,(a[0]+b[0])/2,(a[1]+b[1])/2)}});
+function up(e){delete PTR[e.pointerId];pinch=null}
+big.addEventListener('pointerup',up);big.addEventListener('pointercancel',up);
+big.addEventListener('wheel',function(e){e.preventDefault();zoomAt(Math.exp(-e.deltaY*0.0015),follow?null:e.offsetX,follow?null:e.offsetY)},{passive:false});
+big.addEventListener('dblclick',function(e){zoomAt(2,follow?null:e.offsetX,follow?null:e.offsetY)});
+bfollow.addEventListener('click',function(){follow=true;bfollow.style.display='none'});
+document.addEventListener('keydown',function(e){if(e.key==='m'||e.key==='M')setBig(!BIG);else if(BIG&&(e.key==='+'||e.key==='='))zoomAt(1.5);else if(BIG&&e.key==='-')zoomAt(1/1.5);else if(BIG&&e.key==='Escape')setBig(false)});
+function drawBig(){if(needFit&&M){needFit=false;if(M.route&&M.route.length>1)fitRoute()}if(follow&&M&&M.car){V.cx=M.car[0];V.cz=M.car[1]}needDet();
+  var R=M?{route:M.route?{points:M.route,goal:M.goal}:null,car:M.car,heading:M.heading}:null;var bn=bigNet();zcBig(big,V,R,bn,vis(bn&&bn!==OV&&bn.poi?bn.poi:OV&&OV.poi))}
+/* ---- lieux et vue affichés : choisis sur la page du PC (section « Affichage du téléphone »), reçus avec /state ---- */
+var HIDE={},VUE=null;
+function affichage(A){if(!A)return;HIDE={};A.masques.forEach(function(k){HIDE[k]=1});if(A.vue!==VUE){VUE=A.vue;setBig(VUE==='carte')}}
+ZT.dec=',';ZT.poiOver=true;ZT.poiR=22;ZT.toArrive=true;  // nom de la destination seulement sur la manœuvre d'arrivée  // virgule décimale, lieux redressés et plus grands dans la vue inclinée
+function vis(P){return P?P.filter(function(p){return !HIDE[p[0]]}):P}
+/* ---- ordinateur de bord (plugin v2) : pause (heures de jeu), prochaine aire, carburant, dégâts ---- */
+function svgI(k){return picto(k).replace('width="80%" height="80%"','')}
+function hm(min){var h=Math.floor(min/60),m=Math.abs(min%60);return h+' h '+(m<10?'0':'')+m}
+function drawBord(S){var el=document.getElementById('bord'),b=S&&S.ok&&S.bord;if(!b||HIDE.bord){el.hidden=true;return}el.hidden=false;var h=[];
+ if(b.rest_min!=null){var cls=b.rest_min<=60?'bad':b.rest_min<=180?'warn':'';h.push('<span class="it '+cls+'">'+svgI('parking')+'<span>'+(b.rest_min<=0?'<b>Dormir maintenant</b>':'Dormir dans <b>'+hm(b.rest_min)+'</b>')+(S.next_rest!=null?' · aire à <b>'+gkm(S.next_rest*(S.scale||19))+'</b>':'')+'</span></span>')}
+ if(b.break_min!=null&&b.break_min<b.rest_min)h.push('<span class="it warn">Pause obligatoire dans <b>'+hm(b.break_min)+'</b></span>');
+ if(b.fuel_pct!=null||b.range_km!=null){var fc=b.fuel_pct!=null&&b.fuel_pct<=10?'bad':b.fuel_pct!=null&&b.fuel_pct<=25?'warn':'';h.push('<span class="it '+fc+'">'+svgI('gas')+'<span><b>'+(b.fuel_pct!=null?b.fuel_pct+' %':'')+'</b>'+(b.range_km!=null?' · '+b.range_km+' km':'')+(S.next_gas!=null&&fc?' · station à <b>'+gkm(S.next_gas*(S.scale||19))+'</b>':'')+'</span></span>')}
+ var bars=[['Camion',b.truck],['Remorque',b.trailer],['Cargaison',b.cargo]].filter(function(x){return x[1]!=null});
+ if(bars.length)h.push('<span class="bars">'+bars.map(function(x){var c=x[1]>=30?'bad':x[1]>=10?'warn':'';return '<span class="bar '+c+'" title="Dégâts '+x[0].toLowerCase()+'">'+x[0]+' '+x[1]+' %<i><s style="width:'+Math.min(100,Math.max(2,x[1]))+'%"></s></i></span>'}).join('')+'</span>');
+ el.innerHTML=h.join('')}
+/* ---- écran allumé : Wake Lock en contexte sûr (ce PC), sinon petit flux vidéo muet tiré d'un canvas (HTTP sur le réseau local).
+   Chromium (video_wake_lock.cc) ignore une vidéo muette qui occupe moins de 20 % de l'écran, sauf si sa source est un MediaStream : d'où captureStream. ---- */
+var ns=document.getElementById('ns'),wake=document.getElementById('wake'),awake=false,flux=null;
+function keepAwake(){if(navigator.wakeLock&&window.isSecureContext)navigator.wakeLock.request('screen').then(function(l){tenu();l.addEventListener('release',function(){awake=false})}).catch(useVideo);else useVideo()}
+function tenu(){awake=true;wake.style.display='none'}
+function useVideo(){
+  if(!flux){var c=document.createElement('canvas'),x=c.getContext('2d'),n=0;if(!c.captureStream)return;c.width=c.height=16;
+    var d=function(){x.fillStyle=n++%2?'#16202b':'#17212c';x.fillRect(0,0,16,16)};d();flux=c.captureStream(2);ns.muted=true;ns.srcObject=flux;d();setInterval(d,500)}
+  var p=ns.play();if(p&&p.then)p.then(tenu).catch(function(){awake=false})}
+ns.addEventListener('pause',function(){awake=false});
+document.addEventListener('pointerdown',function(){if(!awake)keepAwake()},true);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){awake=false;keepAwake()}});
+keepAwake();
+setTimeout(function(){if(!awake)wake.style.display='block'},2500);
+function frame(){if(BIG)drawBig();else zcMini(cv,M,NET,vis(NET&&NET.poi));requestAnimationFrame(frame)}
+if(location.hash==='#carte')setBig(true);
+tick();frame();
+</script>
+</body>
+</html>
