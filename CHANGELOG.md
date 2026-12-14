@@ -1,5 +1,10 @@
 # Versions
 
+## Non publié
+
+- Licence inchangée (**PolyForm Noncommercial 1.0.0**) : la notice nomme désormais le projet, et le code repris de ts-map (licence MIT) est rappelé directement dans le fichier de licence.
+- ZGPS est gratuit, sans option payante. Soutien par don libre sur [Ko-fi](https://ko-fi.com/zyphro3d), sans contrepartie.
+
 ## 0.7.3
 
 - Cartes ajoutées par des mods (dossier `mod` ou Steam Workshop) affichées sur le GPS : ZGPS lit la liste des mods actifs quand tu ouvres ton profil dans le jeu, puis refait la carte

@@ -1,6 +1,6 @@
 # PolyForm Noncommercial License 1.0.0
 
-Required Notice: Copyright Florian (https://zyphro.fr)
+Required Notice: Copyright Florian — Zyphro (https://zyphro.fr) — Zyphro GPS
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>
 
@@ -73,3 +73,11 @@ The **licensor** is the individual or entity offering these terms, and the **sof
 **Your licenses** are all the licenses granted to you for the software under these terms.
 
 **Use** means anything you do with the software requiring one of your licenses.
+
+---
+
+## Third-party code
+
+This project includes code derived from **ts-map** by Dario Wouters, used under
+the MIT License. That code keeps its own license: see `licences-tierces/ts-map-MIT.txt`.
+The terms above apply to the rest of this project.
