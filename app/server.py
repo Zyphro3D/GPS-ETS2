@@ -22,6 +22,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__))
 MINIMAP = os.path.join(HERE, "minimap.js")
 sys.path.insert(0, HERE)
+import diagnostic  # noqa: E402  (fichier de diagnostic à envoyer)
 import gps  # noqa: E402  (itinéraire, manœuvres, recalcul)
 import qr  # noqa: E402  (code QR de l'appairage)
 
@@ -676,6 +677,17 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
                 return self._html("pc")
             if not self._admin():
                 return self._json({"erreur": "en-tête manquant"}, 403)
+            if path == "/api/pc/diagnostic":
+                etat = {"jeux": {g: "carte chargée" for g in sorted(maps.paths)}, "cartes": dict(maps.paths)}
+                if hooks and hasattr(hooks, "jeux_vus"):
+                    etat["jeux"] = hooks.jeux_vus() or etat["jeux"]
+                corps = diagnostic.texte(etat)
+                try:
+                    diagnostic.ecrire(etat)          # une copie à côté des cartes, s'il préfère la pièce jointe
+                except OSError:
+                    pass
+                return self._send(corps, ctype="text/plain; charset=utf-8",
+                                  extra={"Content-Disposition": 'attachment; filename="zgps-diagnostic.txt"'})
             if path == "/api/pc/status":
                 inv = pairing.current_invite()
                 ip = lan_ip()
@@ -733,6 +745,11 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
             d = self._body()
             if d is None:
                 return self._json({"erreur": "requête invalide"}, 400)
+            if path == "/api/phone/diag":
+                if not (self._local() or pairing.check_cookie(self.headers.get("Cookie"), ip)):
+                    return self._json({"erreur": "appareil non autorisé"}, 401)
+                diagnostic.appareil(ip, {**d, "ua": self.headers.get("User-Agent", "")[:200]})
+                return self._json({"ok": True})
             if path == "/api/pair":
                 code, r = pairing.start(ip, self.headers.get("User-Agent"), d.get("t"), d.get("code"))
                 return self._json(r, code)
@@ -905,6 +922,9 @@ def make_server(port, source, maps, data_dir, hooks=None, on_request=None, bind=
             ctx = ca = None
     srv = Server((bind, port), make_handler(source, maps, pairing, Affichage(os.path.join(data_dir, "affichage.json")), hooks, port, ca), ctx)
     srv.scheme = "https" if ctx else "http"
+    diagnostic.note(f"serveur {srv.scheme} sur le port {port} ; cartes : "
+                    + (", ".join(f"{g} ({os.path.basename(c)})" for g, c in sorted(maps.paths.items())) or "aucune")
+                    + f" ; télémétrie : {type(source).__name__}")
     return srv, pairing
 
 

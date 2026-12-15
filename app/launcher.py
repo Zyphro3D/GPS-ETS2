@@ -23,12 +23,14 @@ import threading
 import time
 import webbrowser
 
+import diagnostic
 from version import VERSION
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PLUGIN = os.path.join(ROOT, "plugin", "zgps_ets2.dll")
 DATA = os.path.join(ROOT, "cartes")  # à côté du GPS : rien dans le profil, tout part avec le dossier
+diagnostic.CARTES = DATA             # le fichier de diagnostic et les journaux vivent là
 PORT = 9765  # pas 8765 : ZCoach écoute sur 127.0.0.1:8765, et VS Code renvoie des ports 87xx en local (constaté le 11/12/2026)
 PORTS = range(PORT, PORT + 20)
 
@@ -189,16 +191,24 @@ def ensure_map(g, game_dir, report=lambda pct, label: None, mods=()):
             if pct.isdigit():
                 report(int(pct), label)
     p.wait()
-    if p.returncode != 0 or not os.path.exists(tmp):
-        logf = os.path.join(DATA, f"build_map_{g}.log")
-        with open(logf, "w", encoding="utf-8") as f:
+    logf = os.path.join(DATA, f"build_map_{g}.log")
+    try:
+        with open(logf, "w", encoding="utf-8") as f:   # gardé même en cas de réussite : le diagnostic s'en sert
             f.writelines(log)
+    except OSError:
+        logf = None
+    for ligne in log:
+        if ligne.startswith(("versions de secteurs", "#mods_secteurs", "secteurs :", "archives :", "régions de carte")):
+            diagnostic.note(f"carte {g} : {ligne.strip()}")
+    if p.returncode != 0 or not os.path.exists(tmp):
+        diagnostic.note(f"carte {g} : échec (code {p.returncode}), {len(mods)} mod(s)")
         print(f"  carte : échec, le GPS marchera sans itinéraire. Détail : {logf}")
         return out if os.path.exists(out) and not mods else None  # avec des mods : l'appelant refait la carte sans eux
     os.replace(tmp, out)
     with open(stamp_file, "w", encoding="utf-8") as f:
         f.write(stamp)
     print(f"  carte : prête en {time.time() - t:.0f} s")
+    diagnostic.note(f"carte {g} : prête en {time.time() - t:.0f} s, {len(mods)} mod(s)")
     return out
 
 

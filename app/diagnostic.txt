@@ -1,0 +1,15 @@
+GPS Zyphro 0.7.5 — diagnostic du 15/12/2026 14:17
+Système : Linux-6.12.121+deb13-amd64-x86_64-with-glibc2.41 ; Python 3.13.5
+
+JEUX
+  ets2 : carte chargée
+
+CARTES ET MODS
+  ets2 : carte 9.8 Mo, 11/12/2026 23:26
+    mods : aucun (profil jamais ouvert, ou jeu sans mod)
+
+TÉLÉPHONES ET TABLETTES
+  aucun appareil n'a encore ouvert la page de guidage
+
+JOURNAL DU GPS
+  15/12 14:17:37 serveur http sur le port 9776 ; cartes : ets2 (gps_map_ets2.json) ; télémétrie : Demo

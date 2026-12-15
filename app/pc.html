@@ -89,6 +89,11 @@ h3{margin:1rem 0 .4rem;font-size:1.05rem}
     <div id="genres"></div>
     <div style="display:flex;gap:.5rem;margin-top:.8rem"><button type="button" id="gtout">Tout</button><button type="button" id="grien">Rien</button></div>
   </section>
+  <section aria-labelledby="h-diag">
+    <h2 id="h-diag">Un problème ?</h2>
+    <p class="mut" style="margin:0 0 .6rem">Enregistre le fichier de diagnostic et envoie-le : il dit la version du GPS, les jeux trouvés, les mods de carte actifs, le résultat de la construction de la carte et ce que répond le navigateur du téléphone. Ni mot de passe, ni adresse du réseau, ni nom de compte.</p>
+    <div style="display:flex;gap:.5rem"><button type="button" id="diag">Enregistrer le fichier de diagnostic</button></div>
+  </section>
   <section aria-labelledby="h-dev">
     <h2 id="h-dev">Appareils autorisés</h2>
     <table><tbody id="devs"></tbody></table>
@@ -170,7 +175,17 @@ document.addEventListener('click',function(e){var b=e.target.closest('button');i
   else if(b.id==='renew')api('/api/pc/invite',{});
   else if(b.id==='updchk')api('/api/pc/update_check',{});
   else if(b.id==='updgo')api('/api/pc/update_apply',{});
+  else if(b.id==='diag')diagnostic(b);
 });
+/* le fichier de diagnostic demande l'en-tête X-ZGPS : on le récupère nous-mêmes, puis on l'enregistre */
+function diagnostic(b){var txt=b.textContent;b.disabled=true;b.textContent='Préparation…';
+  fetch('/api/pc/diagnostic',{headers:{'X-ZGPS':'pc'},cache:'no-store'}).then(function(r){
+    if(!r.ok)throw new Error(r.status);return r.text()}).then(function(s){
+    var u=URL.createObjectURL(new Blob([s],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');
+    a.href=u;a.download='zgps-diagnostic.txt';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(u)},5000);b.textContent='Enregistré ✓'})
+  .catch(function(){b.textContent='Échec : le GPS répond ?'})
+  .then(function(){setTimeout(function(){b.disabled=false;b.textContent=txt},3000)})}
 document.addEventListener('change',function(e){var i=e.target;if(i.name==='vue'||i.dataset.g)regle();else if(i.dataset&&i.dataset.name)api('/api/pc/rename',{id:i.dataset.name,name:i.value})});
 tick();
 })();

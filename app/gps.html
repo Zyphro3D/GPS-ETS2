@@ -180,8 +180,12 @@ ns.addEventListener('pause',function(){awake=false});
 var plein=false;
 function pleinEcran(){if(plein)return;plein=true;
   if(navigator.standalone||matchMedia('(display-mode:fullscreen)').matches||matchMedia('(display-mode:standalone)').matches)return;
-  var e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)return;
-  try{var r=f.call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})}catch(_){}}
+  var e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;
+  if(!f){dis({plein_ecran_obtenu:'refusé : le navigateur ne le propose pas'});return}
+  try{var r=f.call(e,{navigationUI:'hide'});
+    if(r&&r.then)r.then(function(){dis({plein_ecran_obtenu:'oui'})},function(err){dis({plein_ecran_obtenu:'échec : '+err})});
+    else setTimeout(function(){dis({plein_ecran_obtenu:document.fullscreenElement?'oui':'sans effet'})},600)}
+  catch(err){dis({plein_ecran_obtenu:'échec : '+err})}}
 document.addEventListener('pointerdown',function(){pleinEcran();if(!awake)keepAwake()},true);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){awake=false;keepAwake()}});
 keepAwake();
@@ -197,6 +201,13 @@ document.addEventListener('pointerdown',function(){wake.style.display='none'},tr
 var colonne=matchMedia('(orientation:landscape) and (min-width:700px)'),ahead=document.getElementById('ahead'),side=document.getElementById('side'),box=document.getElementById('box');
 function placeAhead(){var cible=colonne.matches?side:box;if(ahead.parentNode!==cible)cible.appendChild(ahead)}
 colonne.addEventListener('change',placeAhead);placeAhead();
+/* ---- ce que cet appareil peut faire : envoyé une fois au PC, pour le fichier de diagnostic (aucune sortie vers l'extérieur) ---- */
+function dis(quoi){try{fetch('/api/phone/diag',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(Object.assign({ecran:innerWidth+'x'+innerHeight+' @'+(devicePixelRatio||1),
+    mode:matchMedia('(display-mode:fullscreen)').matches?'plein écran':matchMedia('(display-mode:standalone)').matches?'écran d’accueil':'navigateur',
+    autonome:!!navigator.standalone,sur:!!window.isSecureContext,
+    plein_ecran:!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)},quoi||{}))}).catch(function(){})}catch(_){}}
+setTimeout(function(){dis()},1500);
 function frame(){if(BIG)drawBig();else zcMini(cv,M,NET,vis(NET&&NET.poi));requestAnimationFrame(frame)}
 if(location.hash==='#carte')setBig(true);
 tick();frame();

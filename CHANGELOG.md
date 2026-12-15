@@ -4,6 +4,7 @@
 
 - Cartes de mods (ProMods et autres) enfin lues en entier : leurs secteurs restés dans une version plus ancienne que le jeu étaient ignorés, et la région restait vide à l'écran
 - Un mod qui nomme ses modèles autrement que le jeu ne fait plus échouer la construction de la carte
+- Nouveau bouton « Enregistrer le fichier de diagnostic » sur la page du PC : un fichier texte à envoyer quand quelque chose ne marche pas (version, jeux, mods actifs, construction de la carte, réponse du navigateur du téléphone ; ni mot de passe, ni adresse du réseau, ni nom de compte)
 
 ## 0.7.4
 

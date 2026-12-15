@@ -303,12 +303,13 @@ def build(game, mods=()):
     print(f'définitions : {len(looks)} routes, {len(descs)} prefabs, {len(cities)} villes')
     progress(10, 'Secteurs de la carte')
 
-    items, mnodes, bad = [], {}, []
+    items, mnodes, bad, versions = [], {}, [], {}
     _d, files = fs.listdir('map/' + region)
     for f in files:
         if f.endswith('.base'):
             try:
                 _v, it, nd = mapread.parse_sector(fs.read(f'map/{region}/{f}'))
+                versions[_v] = versions.get(_v, 0) + 1
             except (ValueError, struct.error, IndexError, KeyError) as e:
                 if not mods:
                     raise
@@ -318,8 +319,9 @@ def build(game, mods=()):
             mnodes.update(nd)
     print(f'secteurs : {sum(f.endswith(".base") for f in files)}, objets {len(items)}, nœuds {len(mnodes)} '
           f'({time.time() - t0:.1f} s)')
+    print('versions de secteurs : ' + ', '.join(f'{v} ({n})' for v, n in sorted(versions.items())))
     if bad:
-        print(f'#mods_secteurs {len(bad)} illisibles, dont {bad[0]}')
+        print(f'#mods_secteurs {len(bad)} illisibles : ' + ', '.join(bad[:5]))
     progress(30, 'Réseau routier et carrefours')
 
     V, vid = [], {}          # sommets du graphe
