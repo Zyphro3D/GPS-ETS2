@@ -1,7 +1,9 @@
 # Versions
 
-## Non publié
+## 0.7.4
 
+- Écran couché (tablette, téléphone) : carte à gauche, mission, camion et lieux à venir en colonne à droite
+- Plein écran sur le téléphone et la tablette : la barre d'adresse disparaît dès que tu touches l'écran, et la page peut s'ajouter à l'écran d'accueil comme une application
 - Licence inchangée (**PolyForm Noncommercial 1.0.0**) : la notice nomme désormais le projet, et le code repris de ts-map (licence MIT) est rappelé directement dans le fichier de licence.
 - ZGPS est gratuit, sans option payante. Soutien par don libre sur [Ko-fi](https://ko-fi.com/zyphro3d), sans contrepartie.
 

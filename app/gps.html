@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#16202b">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GPS Zyphro">
 <title>GPS Zyphro</title>
 <style>
 html,body{margin:0;height:100%;background:#16202b;color:#e8eef5;font-family:Rajdhani,system-ui,sans-serif;overflow:hidden}
@@ -39,14 +44,40 @@ body.big #ahead{display:none}
 #wake{position:absolute;left:1rem;max-width:calc(100% - 9rem);white-space:normal!important;bottom:calc(22% + 4.2rem);z-index:4;display:none;padding:.5em 1em;border-radius:2em;background:#26323f;color:#e8eef5;font:600 clamp(14px,2.6vw,18px)/1.2 Rajdhani,system-ui,sans-serif;white-space:nowrap}
 #road{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);z-index:2;display:none;padding:.15em .55em;border:2px solid #fff;border-radius:.35em;font:700 clamp(18px,3.6vw,30px)/1.1 Rajdhani,system-ui,sans-serif;box-shadow:0 .2em .6em rgba(0,0,0,.5)}
 @media (max-aspect-ratio:3/4){#road{bottom:calc(3% + 17vw)}}
+/* portrait : les bandeaux restent des enfants directs de #app (mise en page inchangée) */
+#side{display:contents}
+/* paysage (tablette, téléphone couché) : carte à gauche, infos en colonne à droite */
+@media (orientation:landscape) and (min-width:700px){
+#app{flex-direction:row-reverse}
+#side{display:flex;flex-direction:column;flex:none;width:clamp(15rem,28vw,24rem);min-width:0;background:#0d141c;border-left:1px solid #26323f;overflow:hidden}
+#box{flex:1;min-width:0}
+#job{font-size:clamp(14px,1.5vw,20px);flex-wrap:wrap;gap:.2rem 1rem}
+#job .to,#job .num{flex-basis:100%;text-align:left;min-width:0}
+/* la colonne est étroite : les deux membres passent à la ligne au lieu d'être coupés (le bandeau large les garde sur une ligne) */
+#job .num{display:block;white-space:normal}
+#job .num b{display:inline;white-space:nowrap}
+#job .num span{display:inline;margin-left:.5em}
+#bord{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:.5rem;border-bottom:0;font-size:clamp(14px,1.5vw,19px)}
+#bord .it{white-space:normal}
+#bord .bars{flex-direction:column;gap:.35rem;margin-left:0;width:100%}
+#bord .bar{min-width:0}
+/* lieux à venir : remontés dans la colonne (voir placeAhead), le plus proche en haut ; visibles aussi sur la carte complète */
+#side #ahead{position:static;display:flex;flex-direction:column;flex:1;min-height:0;justify-content:flex-start;align-items:stretch;gap:.5rem;padding:.6rem 1rem;overflow:hidden;right:auto;top:auto}
+#side #ahead .a{justify-content:flex-start;gap:.6em;font-size:clamp(14px,1.4vw,18px)}
+#side #ahead i{width:1.9em;height:1.9em}
+#side #ahead i{order:0}#side #ahead .n{order:1}#side #ahead .d{order:2}
+#side #ahead .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c9d1db;font-weight:600;text-shadow:none}
+#side #ahead .d{color:#9fb0c3;text-shadow:none}
+}
+@media not all and (orientation:landscape) and (min-width:700px){#ahead .n{display:none}}
 #ns{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 #pause{position:absolute;top:1rem;right:1rem;padding:.3rem .8rem;border-radius:1rem;background:#26323f;color:#c9d1db;font-weight:600;display:none}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="job" hidden></div>
-  <div id="bord" hidden aria-label="Ordinateur de bord"></div>
+  <div id="side"><div id="job" hidden></div>
+  <div id="bord" hidden aria-label="Ordinateur de bord"></div></div>
   <div id="box"><canvas id="cv"></canvas><div id="msg">Connexion…</div><div id="pause">Pause</div><div id="radar" role="status"></div><div id="road" aria-label="Route actuelle"></div><div id="ahead" aria-label="Lieux à venir sur l’itinéraire"></div>
     <canvas id="big" aria-label="Grande carte : glisser pour déplacer, pincer ou molette pour zoomer"></canvas>
     <button id="bfollow" class="mapbtn" type="button">Recentrer</button>
@@ -78,7 +109,8 @@ function view(S){if(!S||!S.ok)return null;
 /* lieux à venir sur l'itinéraire (bord droit) : le plus proche en bas, 4 au plus */
 function drawAhead(S){var el=document.getElementById('ahead'),A=S.ok&&S.route&&S.ahead?S.ahead.filter(function(a){return !HIDE[a[0]]}).slice(0,4):[];
   var key=JSON.stringify(A.map(function(a){return [a[0],gkm(a[1]*(S.scale||19))]}));if(key===el.dataset.k)return;el.dataset.k=key;
-  el.innerHTML=A.map(function(a){var st=ZST[a[0]]||['#697587'];return '<div class="a"><span>'+gkm(a[1]*(S.scale||19))+'</span><i style="background:'+st[0]+'" title="'+esc(KNAME[a[0]]||a[0])+'">'+picto(a[0])+'</i></div>'}).join('')}
+  el.innerHTML=A.map(function(a){var st=ZST[a[0]]||['#697587'],nom=esc(KNAME[a[0]]||a[0]);
+    return '<div class="a"><span class="d">'+gkm(a[1]*(S.scale||19))+'</span><i style="background:'+st[0]+'" title="'+nom+'">'+picto(a[0])+'</i><span class="n">'+nom+'</span></div>'}).join('')}
 /* réseau autour du camion (rayon 3 km), redemandé après 1 km parcouru */
 function needNet(S){if(!S.ok||netBusy)return;var c=S.car;if(netAt&&Math.hypot(c[0]-netAt[0],c[1]-netAt[1])<1000)return;netBusy=1;
   fetch('/net?x='+Math.round(c[0])+'&z='+Math.round(c[1])).then(function(r){return r.ok?r.json():null}).then(function(d){if(d){NET=d;netAt=c}}).catch(function(){}).finally(function(){netBusy=0})}
@@ -143,10 +175,28 @@ function useVideo(){
     var d=function(){x.fillStyle=n++%2?'#16202b':'#17212c';x.fillRect(0,0,16,16)};d();flux=c.captureStream(2);ns.muted=true;ns.srcObject=flux;d();setInterval(d,500)}
   var p=ns.play();if(p&&p.then)p.then(tenu).catch(function(){awake=false})}
 ns.addEventListener('pause',function(){awake=false});
-document.addEventListener('pointerdown',function(){if(!awake)keepAwake()},true);
+/* plein écran sans bouton : le même premier appui que le Wake Lock masque la barre d'adresse (le navigateur l'exige depuis un geste).
+   Inutile quand la page est lancée depuis l'écran d'accueil (manifeste display:fullscreen, ou standalone sur iOS) ; sortie par le geste du système. */
+var plein=false;
+function pleinEcran(){if(plein)return;plein=true;
+  if(navigator.standalone||matchMedia('(display-mode:fullscreen)').matches||matchMedia('(display-mode:standalone)').matches)return;
+  var e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)return;
+  try{var r=f.call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})}catch(_){}}
+document.addEventListener('pointerdown',function(){pleinEcran();if(!awake)keepAwake()},true);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){awake=false;keepAwake()}});
 keepAwake();
-setTimeout(function(){if(!awake)wake.style.display='block'},2500);
+/* une seule invite, selon ce qui manque encore : écran allumé et/ou barre d'adresse masquée. Elle disparaît au premier appui. */
+function peutPlein(){if(plein||navigator.standalone)return false;
+  if(matchMedia('(display-mode:fullscreen)').matches||matchMedia('(display-mode:standalone)').matches)return false;
+  return !!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)}
+setTimeout(function(){var a=!awake,b=peutPlein();if(!a&&!b)return;
+  wake.textContent='Touche l’écran pour '+(a&&b?'le garder allumé et masquer la barre d’adresse':a?'le garder allumé':'masquer la barre d’adresse');
+  wake.style.display='block'},2500);
+document.addEventListener('pointerdown',function(){wake.style.display='none'},true);
+/* en paysage, les lieux à venir quittent la carte pour la colonne de droite : un seul bloc, déplacé selon l'orientation */
+var colonne=matchMedia('(orientation:landscape) and (min-width:700px)'),ahead=document.getElementById('ahead'),side=document.getElementById('side'),box=document.getElementById('box');
+function placeAhead(){var cible=colonne.matches?side:box;if(ahead.parentNode!==cible)cible.appendChild(ahead)}
+colonne.addEventListener('change',placeAhead);placeAhead();
 function frame(){if(BIG)drawBig();else zcMini(cv,M,NET,vis(NET&&NET.poi));requestAnimationFrame(frame)}
 if(location.hash==='#carte')setBig(true);
 tick();frame();
