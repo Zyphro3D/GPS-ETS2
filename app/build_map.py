@@ -234,11 +234,24 @@ def radar_models(fs):
             label = nm.group(1) if nm else m.group(1)
             if RADAR_SKIP.search(label + ' ' + re.sub(r'.*/', '', re.search(r'model_desc\s*:\s*"([^"]*)"', body).group(1) if 'model_desc' in body else '')):
                 continue
-            v = 0
-            for c in reversed(m.group(1)):
-                v = v * 38 + mapread._LETTERS.index(c)
+            v = jeton(m.group(1))
+            if v is None:          # nom hors alphabet des jetons (vu dans des mods) : pas repérable ainsi
+                continue
             want[struct.pack('<Q', v)] = label
     return want
+
+
+def jeton(nom):
+    """Jeton SCS d'un nom d'unité, ou None s'il n'en est pas un (12 caractères au plus, alphabet de mapread)."""
+    if len(nom) > 12:
+        return None
+    v = 0
+    for c in reversed(nom):
+        i = mapread._LETTERS.find(c)
+        if i < 0:
+            return None
+        v = v * 38 + i
+    return v
 
 
 def radars(fs, region, want):

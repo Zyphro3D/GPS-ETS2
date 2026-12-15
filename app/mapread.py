@@ -144,6 +144,10 @@ def _item(b, s, v, it):
         o = f + 0x05 + 0x20
         o += 1 + b[o] * 0x18                       # panneaux (int8 signé en C#)
         tl = i32(b, o)
+        if v < 906:                                # 900..905 : pas de bloc « panneaux remplacés » (ts-map TsRoadSideItem875)
+            o += 4 + tl if tl else 0               # beaucoup de mods de carte (ProMods) sont encore dans cette forme
+            o += 4
+            return _remplacements(b, o)
         o += 8 + tl                                # longueur sur 8 octets
         if tl == 0:                                # sans modèle : bloc fini (vu en 907)
             return o
@@ -156,24 +160,7 @@ def _item(b, s, v, it):
                 o += 2
             if fl & 0x02:
                 o += 8
-        so = i32(b, o)
-        o += 4
-        for _ in range(so):
-            o += 0x0C
-            ac = i32(b, o)
-            o += 4
-            for _ in range(ac):
-                at = struct.unpack_from('<h', b, o)[0]
-                o += 6
-                if at == 5:
-                    o += 8 + i32(b, o)
-                elif at == 6:
-                    o += 8
-                elif at == 1:
-                    o += 1
-                else:
-                    o += 4
-        return o
+        return _remplacements(b, o)
     if t == T_TRAFFICRULE:
         o = _counted(b, f + 0x05, 8)
         it['rule'] = [token(u64(b, o + 4 + 8 * i)) for i in range(min(4, i32(b, o)))]
@@ -194,6 +181,8 @@ def _item(b, s, v, it):
         it['color'] = _U32(b, o)[0]
         return o + 4
     if t == T_CURVE:
+        if v < 907:                                # forme ancienne : une seule hauteur, pas de sous-courbes (ts-map TsCurveItem896)
+            return _counted(b, f + 0x05 + 0x6C, 4)
         mask = i32(b, f + 0x05 + 0x20 + 0x04)
         o = f + 0x05 + 0x24 + 0x04
         for _ in range(bin(mask & 0xFFFFFFFF).count('1')):
@@ -215,6 +204,28 @@ def _item(b, s, v, it):
     if t == T_VISAREA:
         return _counted(b, f + 0x05 + 0x10, 8)
     raise ValueError(f'type d\'objet inconnu {t} @ 0x{s:X}')
+
+
+def _remplacements(b, o):
+    """Textes et valeurs qui remplacent ceux du panneau (sign_override), même forme de 900 à 907."""
+    so = i32(b, o)
+    o += 4
+    for _ in range(so):
+        o += 0x0C
+        ac = i32(b, o)
+        o += 4
+        for _ in range(ac):
+            at = struct.unpack_from('<h', b, o)[0]
+            o += 6
+            if at == 5:
+                o += 8 + i32(b, o)
+            elif at == 6:
+                o += 8
+            elif at == 1:
+                o += 1
+            else:
+                o += 4
+    return o
 
 
 def parse_sector(b):
