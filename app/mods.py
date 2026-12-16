@@ -61,6 +61,18 @@ def actifs(jeu, docs=None):
         return None
 
 
+CHEMINS_CARTE = ("map", "map/europe", "map/usa", "map/europe.mbd", "map/usa.mbd")
+
+
+def contient_carte(a):
+    """l'archive ouverte apporte-t-elle de la carte ? Par la liste racine quand elle est là, sinon en cherchant les chemins
+    connus par leur empreinte : plusieurs gros mods (ProMods) retirent la liste des dossiers, l'archive reste lisible."""
+    if any(a.listdir("")):
+        return any(a.listdir("map"))
+    sonde = getattr(a, "has", None) or a.has_file
+    return any(sonde(c) for c in CHEMINS_CARTE)
+
+
 def de_carte(chemins):
     """(mods à ajouter à la carte, noms des mods illisibles). Liste vide si aucun mod lisible ne contient de carte :
     un mod de camion ou de son ne fait pas refaire la carte."""
@@ -69,10 +81,7 @@ def de_carte(chemins):
         try:
             a = hashfs.ouvrir(c)
             try:
-                dossiers, fichiers = a.listdir("")
-                if not dossiers and not fichiers:
-                    raise ValueError("liste des fichiers absente")
-                carte = carte or any(a.listdir("map"))
+                carte = contient_carte(a) or carte
             finally:
                 a.fermer()
             lus.append(c)

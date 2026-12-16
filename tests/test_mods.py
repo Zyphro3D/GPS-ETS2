@@ -123,10 +123,13 @@ class ArchivesTest(unittest.TestCase):
         zippe(self.p("carte.scs"), {"map/europe/s.base": b""})
         zippe(self.p("camion.scs"), {"def/x.sii": b""})
         self.ecrire("casse.scs", b"nimporte quoi")
-        hashfs_v1(self.p("verrou.scs"), {"map/a": (b"", False)})  # sans liste de fichiers
-        c, t, x, v = (self.p(n + ".scs") for n in ("carte", "camion", "casse", "verrou"))
+        hashfs_v1(self.p("verrou.scs"), {"map": (b"", True), "map/a": (b"", False)})  # sans liste racine (ProMods)
+        hashfs_v1(self.p("textures.scs"), {"material/x": (b"", False)})                # sans liste racine, sans carte
+        c, t, x, v, mt = (self.p(n + ".scs") for n in ("carte", "camion", "casse", "verrou", "textures"))
         self.assertEqual(mods.de_carte([t]), ([], []))
-        self.assertEqual(mods.de_carte([t, c, x, v]), ([t, c], ["casse.scs", "verrou.scs"]))
+        self.assertEqual(mods.de_carte([v]), ([v], []), "carte trouvée par empreinte sans liste racine")
+        self.assertEqual(mods.de_carte([t, mt]), ([], []), "sans carte : rien à reconstruire, rien d'illisible")
+        self.assertEqual(mods.de_carte([t, c, x, v, mt]), ([t, c, v, mt], ["casse.scs"]))
 
     def test_priorite(self):
         hashfs_v1(self.p("base.scs"), {"a": (b"jeu", False), "b": (b"jeu", False)})
