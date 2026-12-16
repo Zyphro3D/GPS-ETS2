@@ -17,11 +17,15 @@ import re
 import struct
 import sys
 import time
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dlc_guards  # noqa: E402
 import hashfs   # noqa: E402
 import mapread  # noqa: E402
+
+ECHANTILLONS_MAX = (64, 32 << 20)   # secteurs gardés pour analyse : nombre, octets au total
+echantillons = []                   # [(nom, erreur, octets)] du dernier build : secteurs qu'on n'a pas su lire
 
 CLASSES = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'track']
 STEP = 20.0          # pas des points intermédiaires sur les courbes (m)
@@ -279,6 +283,30 @@ def radars(fs, region, want):
     return out
 
 
+def garder_echantillon(nom, octets, err):
+    """garde un secteur qu'on n'a pas su lire, pour que le joueur puisse l'envoyer : c'est le seul moyen d'écrire
+    la lecture des versions qu'on ne connaît pas encore. Plafonné pour que le fichier reste envoyable."""
+    n, total = ECHANTILLONS_MAX
+    if len(echantillons) >= n or sum(len(e[2]) for e in echantillons) + len(octets) > total:
+        return
+    echantillons.append((nom, str(err), octets))
+
+
+def ecrire_echantillons(dst, region, jeu=''):
+    """écrit (toujours, même vide) le zip des secteurs illisibles à côté de la carte : un manifeste et les secteurs bruts.
+    Fichier remplacé à chaque construction, donc jamais de restes d'un ancien jeu de mods."""
+    m = [f'secteurs illisibles : {len(echantillons)}', f'jeu : {jeu or region}', f'carte : {region}',
+         f'construit : {time.strftime("%d/%m/%Y %H:%M")}', '']
+    m += [f'{nom} : {err}' for nom, err, _o in echantillons]
+    tmp = dst + '.tmp'
+    with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('manifeste.txt', '\n'.join(m) + '\n')
+        for nom, _e, octets in echantillons:
+            z.writestr(f'{region}/{nom}', octets)
+    os.replace(tmp, dst)
+    return dst
+
+
 def progress(pct, label):
     """étape suivante pour la barre de progression du lanceur (ligne lue sur la sortie standard)."""
     print(f'#progress {pct} {label}', flush=True)
@@ -304,16 +332,19 @@ def build(game, mods=()):
     progress(10, 'Secteurs de la carte')
 
     items, mnodes, bad, versions = [], {}, [], {}
+    del echantillons[:]
     _d, files = fs.listdir('map/' + region)
     for f in files:
         if f.endswith('.base'):
+            octets = fs.read(f'map/{region}/{f}')
             try:
-                _v, it, nd = mapread.parse_sector(fs.read(f'map/{region}/{f}'))
+                _v, it, nd = mapread.parse_sector(octets)
                 versions[_v] = versions.get(_v, 0) + 1
             except (ValueError, struct.error, IndexError, KeyError) as e:
                 if not mods:
                     raise
                 bad.append(f'{f} ({e})')   # secteur d'un mod fait pour une autre version du jeu : laissé vide
+                garder_echantillon(f, octets, e)
                 continue
             items += [i for i in it if i.get('dlc', 0) in allowed]   # régions des DLC non possédés : écartées
             mnodes.update(nd)
@@ -608,6 +639,10 @@ def main():
         with open(sys.argv[3], encoding='utf-8') as f:
             mods = json.load(f)
     data = build(game, mods)
+    try:
+        ecrire_echantillons(os.path.splitext(dst)[0] + '_secteurs.zip', data['map'])
+    except OSError as e:          # pas de place ou dossier en lecture seule : la carte compte plus que l'échantillon
+        print(f'secteurs illisibles non gardés : {e}')
     with open(dst, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
     print(f'écrit : {dst} ({os.path.getsize(dst) / 1e6:.1f} Mo)')

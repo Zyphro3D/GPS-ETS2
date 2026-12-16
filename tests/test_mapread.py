@@ -73,3 +73,56 @@ def test_jeton_refuse_un_nom_impossible():
     assert build_map.jeton('speed_cam') is not None
     assert build_map.jeton('Speed-Cam!') is None        # majuscules et tiret
     assert build_map.jeton('a' * 13) is None            # trop long pour un jeton
+
+
+class TestEchantillons:
+    """Secteurs qu'on ne sait pas lire : gardés à côté de la carte pour que le joueur puisse les envoyer.
+    Sans ces octets, impossible d'écrire la lecture d'une version qu'on n'a jamais vue."""
+
+    def prepare(self, n=3, taille=10):
+        del build_map.echantillons[:]
+        for i in range(n):
+            build_map.garder_echantillon(f"sec+0003-00{i:02d}.base", b"x" * taille, ValueError(f"version {880 + i} non gérée"))
+
+    def test_plafond(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(build_map, "ECHANTILLONS_MAX", (2, 1 << 20))
+        self.prepare(5)
+        assert len(build_map.echantillons) == 2, "nombre de secteurs plafonné"
+        monkeypatch.setattr(build_map, "ECHANTILLONS_MAX", (64, 25))
+        self.prepare(5)
+        assert len(build_map.echantillons) == 2, "taille totale plafonnée : le fichier doit rester envoyable"
+
+    def test_zip(self, tmp_path):
+        import zipfile
+        self.prepare(2)
+        dst = build_map.ecrire_echantillons(str(tmp_path / "gps_map_ets2_secteurs.zip"), "europe", "ets2")
+        with zipfile.ZipFile(dst) as z:
+            noms = sorted(z.namelist())
+            man = z.read("manifeste.txt").decode()
+        assert noms == ["europe/sec+0003-0000.base", "europe/sec+0003-0001.base", "manifeste.txt"]
+        assert "version 880 non gérée" in man and "secteurs illisibles : 2" in man
+
+    def test_zip_vide_remplace_lancien(self, tmp_path):
+        import zipfile
+        dst = str(tmp_path / "s.zip")
+        self.prepare(2)
+        build_map.ecrire_echantillons(dst, "europe")
+        del build_map.echantillons[:]
+        build_map.ecrire_echantillons(dst, "europe")
+        with zipfile.ZipFile(dst) as z:
+            assert z.namelist() == ["manifeste.txt"], "carte refaite sans erreur : plus aucun secteur gardé"
+
+    def test_rassemblement_des_jeux(self, tmp_path):
+        import zipfile
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
+        import server
+        for jeu, region in (("ets2", "europe"), ("ats", "usa")):
+            self.prepare(1)
+            build_map.ecrire_echantillons(str(tmp_path / f"gps_map_{jeu}_secteurs.zip"), region, jeu)
+        paths = {j: str(tmp_path / f"gps_map_{j}.json") for j in ("ets2", "ats", "absent")}
+        octets, n = server.secteurs_zip(paths)
+        with zipfile.ZipFile(__import__("io").BytesIO(octets)) as z:
+            noms = sorted(z.namelist())
+        assert n == 2, "un secteur par jeu, le jeu sans carte construite est sauté"
+        assert noms == ["ats/manifeste.txt", "ats/usa/sec+0003-0000.base",
+                        "ets2/europe/sec+0003-0000.base", "ets2/manifeste.txt"]

@@ -203,6 +203,13 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/pc/status", headers={"X-ZGPS": "pc"})[0].status, 403)
         self.assertEqual(self.req("POST", "/api/pc/decide", body={"rid": "x", "allow": True}, headers={"X-ZGPS": "pc"})[0].status, 403)
 
+    def test_secteurs_reserves_au_pc(self):
+        """le zip des secteurs illisibles suit les mêmes règles que le reste de la page du PC."""
+        self.assertEqual(self.req("GET", "/api/pc/secteurs", headers={"X-ZGPS": "pc"})[0].status, 403, "refusé depuis le réseau")
+        self.assertEqual(self.req("GET", "/api/pc/secteurs", host="127.0.0.1", verify=False)[0].status, 403, "en-tête exigé")
+        r, _d = self.req("GET", "/api/pc/secteurs", host="127.0.0.1", headers={"X-ZGPS": "pc"}, verify=False)
+        self.assertEqual(r.status, 404, "aucune carte construite : rien à enregistrer")
+
     def test_admin_needs_header_and_loopback(self):
         self.assertEqual(self.req("GET", "/api/pc/status", host="127.0.0.1", verify=False)[0].status, 403)
         r, data = self.req("GET", "/api/pc/status", host="127.0.0.1", headers={"X-ZGPS": "pc"}, verify=False)

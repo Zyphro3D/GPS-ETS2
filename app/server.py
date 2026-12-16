@@ -565,6 +565,28 @@ class Affichage:
         return True
 
 
+def secteurs_zip(paths):
+    """(zip, nombre de secteurs) des secteurs qu'aucune version du GPS ne sait lire, tous jeux confondus.
+
+    Chaque construction de carte dépose son propre zip à côté d'elle (build_map.ecrire_echantillons) ; on les
+    rassemble ici pour que le joueur n'ait qu'un fichier à envoyer. Il ne contient que des morceaux de carte du
+    jeu : ni compte, ni réseau, ni sauvegarde."""
+    import io
+    import zipfile
+    out, n = io.BytesIO(), 0
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for g, carte in sorted(paths.items()):
+            src = os.path.splitext(carte)[0] + "_secteurs.zip"
+            try:
+                with zipfile.ZipFile(src) as z:
+                    for m in z.namelist():
+                        dst.writestr(f"{g}/{m}", z.read(m))
+                        n += m != "manifeste.txt"
+            except (OSError, zipfile.BadZipFile, ValueError):
+                continue   # jeu sans carte construite par cette version, ou zip abîmé : on envoie le reste
+    return out.getvalue(), n
+
+
 def _page(name, minimap=False):
     with open(os.path.join(HERE, name), encoding="utf-8") as f:
         html = f.read()
@@ -688,6 +710,12 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
                     pass
                 return self._send(corps, ctype="text/plain; charset=utf-8",
                                   extra={"Content-Disposition": 'attachment; filename="zgps-diagnostic.txt"'})
+            if path == "/api/pc/secteurs":
+                z, n = secteurs_zip(maps.paths)
+                if not n:
+                    return self._json({"erreur": "aucun secteur illisible : rien à envoyer"}, 404)
+                return self._send(z, ctype="application/zip",
+                                  extra={"Content-Disposition": 'attachment; filename="zgps-secteurs.zip"'})
             if path == "/api/pc/status":
                 inv = pairing.current_invite()
                 ip = lan_ip()

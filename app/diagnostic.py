@@ -122,7 +122,11 @@ def texte(etat=None):
 
     L.append("JOURNAL DU GPS")
     L += ["  " + x for x in (_NOTES[-120:] or ["(rien)"])]
-    return _masque("\n".join(L)) + "\n"
+    t = _masque("\n".join(L)) + "\n"
+    if "#mods_secteurs" in t:   # des coins de carte manquent : les octets de ces secteurs sont ce qui manque pour les lire
+        t += ("\nÀ ENVOYER AUSSI : des secteurs de mods n'ont pas pu être lus (#mods_secteurs ci-dessus).\n"
+              "Sur la page du PC, bouton « Enregistrer les secteurs illisibles » : ce fichier permet d'ajouter leur version au GPS.\n")
+    return t
 
 
 def ecrire(etat=None):
