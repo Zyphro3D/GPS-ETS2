@@ -78,6 +78,7 @@ class Router:
             if p["kind"] in AHEAD_KINDS:
                 self.ahead.setdefault((int(p["x"] // 200), int(p["z"] // 200)), []).append((p["x"], p["z"], p["kind"]))
         self.scale = None  # km du jeu par km du monde, d'après le GPS du jeu (défaut : SCALE du jeu)
+        self.open_scale = None  # plus grande valeur vue de local.scale : l'échelle hors agglomération
         self.guide = gps.Guide()
         self.key = None
         self.goal = None
@@ -109,8 +110,26 @@ class Router:
         v = self.guide.view()
         st.pop("attribution", None)
         m.update({k: st[k] for k in ("state", "next", "after", "dist_next", "to") if k in st})
+        # Échelle de la carte (km du jeu par km du monde), dans cet ordre : mesurée sur le GPS du jeu quand une route
+        # y est posée ; sinon le canal local.scale du jeu, retenu à sa valeur hors agglomération (il baisse en ville,
+        # et l'itinéraire restant est surtout hors ville) ; sinon la valeur par défaut du jeu.
+        gm, ours = m.get("game_m"), st.get("remaining")
+        if gm and ours and ours > 500 and 5 < gm / ours < 40:
+            self.scale = gm / ours
+        ls = m.get("game_scale")
+        if ls and ls > 1 and (self.open_scale is None or ls > self.open_scale):
+            self.open_scale = ls
+        m["scale"] = round(self.scale or self.open_scale or SCALE.get(getattr(self, "game", None), 19.0), 2)
+        # Distance restante et arrivée : les chiffres du GPS du jeu font foi (même destination que notre itinéraire) ;
+        # à défaut (aucune route posée en jeu), les nôtres, mis à l'échelle du jeu. Les manœuvres, elles, restent en
+        # mètres du monde : une bande verte annoncée à 5 700 m pour un virage à 300 m serait inutilisable.
         if st.get("state") in ("guiding", "off_route", "rerouted", "wrong_way") and st.get("remaining") is not None:
-            m["remaining"], m["eta_s"] = st["remaining"], st.get("eta_s")
+            if not m.get("remaining"):
+                m["remaining"] = round(st["remaining"] * m["scale"])
+            if not m.get("eta_s") and st.get("eta_s"):
+                m["eta_s"] = round(st["eta_s"] * m["scale"])   # drive_time donne des secondes réelles
+            if m.get("eta_s"):
+                m["eta_real_s"] = round(m["eta_s"] / m["scale"])
         if v:
             m["route"], m["goal"] = v["points"], v["goal"]
             d = self.radar_ahead(v["points"], x, z)
@@ -131,10 +150,6 @@ class Router:
                 if not any(k == kind and at - a < AHEAD_GAP for k, a in ahead):  # une seule icône par genre et par 1,5 km (stations en grappe)
                     ahead.append((kind, at))
             m["ahead"] = [[k, round(a)] for k, a in ahead[:12]]
-            gm, ours = m.get("game_m"), st.get("remaining")
-            if gm and ours and ours > 500 and 5 < gm / ours < 40:
-                self.scale = gm / ours
-            m["scale"] = round(self.scale or SCALE.get(getattr(self, "game", None), 19.0), 2)
             hit = self.first_along(self.roads, v["points"], x, z, -ROAD_BEHIND, min(ROAD_AHEAD, (m.get("next") or {}).get("at") or ROAD_AHEAD), ROAD_NEAR)
             if hit:
                 m["road"] = hit[1]  # route actuelle (cartouche dans la page)
@@ -323,14 +338,18 @@ def to_view(d):
         "ok": True, "paused": bool(d["paused"]),
         "car": [d["x"], d["z"]], "heading": math.pi - 2 * math.pi * d["heading"],
         "speed": round(abs(d["speed"]) * 3.6), "limit": max(0, round(d["speed_limit"] * 3.6)),
+        # GPS du jeu : distance en mètres du jeu et durée en secondes de jeu (mesuré le 12/12/2026 : 211,3 km et
+        # 11 924 s pour 12,1 km de route du monde, soit un rapport de 17,5 sur un trajet mixte ; en secondes réelles
+        # ces 11 924 s donneraient 3,7 km/h, donc c'est bien du temps de jeu). Nos distances de manœuvre, elles,
+        # restent en mètres du monde.
         "remaining": d["nav_distance"] if d["nav_distance"] > 1 else 0,
-        # navigation.time du SDK : secondes réelles estimées par le GPS du jeu (à confirmer en jeu)
         "eta_s": d["nav_time"] if d["nav_time"] > 0 else None,
         "game_time": d["game_time"],
-        # GPS du jeu : distance en km du jeu (carte à l'échelle ~1:19 hors villes) et durée en temps de jeu (mesuré le 12/12/2026 :
-        # 211,3 km et 11 924 s pour 12,1 km de route du monde) ; la page les affiche, nos distances de manœuvre restent en mètres du monde
         "game_m": d["nav_distance"] if d["nav_distance"] > 1 else None,
         "game_s": d["nav_time"] if d["nav_time"] > 0 else None,
+        # local.scale : échelle que le jeu applique à la distance et au temps (1 s réelle = local_scale s de jeu),
+        # ~19 hors agglomération et moins en ville ; absente des cartes au 1:1 et des plugins antérieurs au 18/12/2026
+        "game_scale": d["local_scale"] if d.get("local_scale", -1) > 0 else None,
     }
     if "rest_stop" in d:  # plugin v2 : ordinateur de bord
         def wear(*ks):
@@ -529,14 +548,16 @@ MAX_BODY = 2048
 
 
 class Affichage:
-    """ce que montrent les téléphones, choisi sur la page du PC : genres de lieux masqués et vue (guidage ou carte). Gardé dans affichage.json."""
+    """ce que montrent les téléphones, choisi sur la page du PC : genres de lieux masqués, vue (guidage ou carte)
+    et unités des distances de manœuvre. Gardé dans affichage.json."""
     VUES = ("guidage", "carte")
+    UNITES = ("jeu", "monde")   # « jeu » : comme le GPS du jeu (mètres du monde × échelle) ; « monde » : mètres réellement parcourus
 
     def __init__(self, path):
         with open(os.path.join(HERE, "lieux.js"), encoding="utf-8") as f:
             self.genres = re.findall(r"\['(\w+)','[^']+','#", f.read())
         self.path, self.lock = path, threading.Lock()
-        self.d = {"masques": [], "vue": "guidage"}
+        self.d = {"masques": [], "vue": "guidage", "unites": "jeu"}
         try:
             with open(path, encoding="utf-8") as f:
                 self.d = self._lire(json.load(f)) or self.d
@@ -547,7 +568,9 @@ class Affichage:
         """choix valides de d ; None si d n'a pas la bonne forme."""
         if not isinstance(d, dict) or not isinstance(d.get("masques"), list) or d.get("vue") not in self.VUES:
             return None
-        return {"masques": [g for g in self.genres if g in d["masques"]], "vue": d["vue"]}
+        # fichier écrit par une version antérieure au 18/12/2026 : pas de clé « unites », on prend le défaut
+        return {"masques": [g for g in self.genres if g in d["masques"]], "vue": d["vue"],
+                "unites": d["unites"] if d.get("unites") in self.UNITES else "jeu"}
 
     def regler(self, d):
         n = self._lire(d)

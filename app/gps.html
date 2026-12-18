@@ -97,15 +97,18 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function money(v){return v.toLocaleString('fr-FR')+' €'}
 function gameClock(m){var d=Math.floor(m/1440)%7,h=Math.floor(m/60)%24,mi=m%60;return ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'][d]+' '+('0'+h).slice(-2)+':'+('0'+mi).slice(-2)}
 function drawJob(S){var J=S.job;if(!J){job.hidden=true;lastJob='';return}
-  var left=J.delivery_time-S.game_time,key=JSON.stringify([J,Math.floor(left/10)]);if(key===lastJob)return;lastJob=key;
+  /* reste et arrivée : km du jeu et horloge du jeu (eta_s est en secondes de jeu, comme l'heure limite de livraison) */
+  var rm=S.remaining||null,em=S.eta_s!=null&&S.game_time!=null?Math.round(S.eta_s/60):null,arr=em!=null?S.game_time+em:null;
+  var left=J.delivery_time-S.game_time,key=JSON.stringify([J,Math.floor(left/10),rm&&Math.round(rm/1000),arr]);if(key===lastJob)return;lastJob=key;
   var lh=Math.abs(left),txt=(left<0?'Retard ':'Reste ')+Math.floor(lh/60)+' h '+('0'+lh%60).slice(-2);
   job.innerHTML='<div class="to"><b>'+esc(J.dst_company||J.dst_city)+' · '+esc(J.dst_city)+'</b><span>'+esc(J.cargo)+(J.cargo_mass?' · '+Math.round(J.cargo_mass/1000)+' t':'')+' — depuis '+esc(J.src_city)+'</span></div>'+
+    (rm?'<div class="num'+(arr!=null&&arr>J.delivery_time?' late':'')+'"><b>'+gkm(rm)+'</b><span>'+(arr!=null?'arrivée '+gameClock(arr):'restants')+'</span></div>':'')+
     '<div class="num'+(left<0?' late':'')+'"><b>Limite '+gameClock(J.delivery_time)+'</b><span>'+(left<0?'en retard de ':'encore ')+txt.replace(/^(Retard|Reste) /,'')+'</span></div><div class="num"><b>'+money(J.income)+'</b><span>'+J.planned_km+' km au total</span></div>';job.hidden=false}
 /* unités du jeu : la carte est à l'échelle ~1:19 ; le GPS du jeu donne sa distance (km du jeu) et sa durée (temps de jeu).
    Arrivée et distances longues comme le jeu ; manœuvres et radars en mètres du monde (ce que l'on parcourt vraiment à la vitesse affichée). */
 function gkm(m){return m==null?'':m>=10000?Math.round(m/1000)+' km':m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.round(m/10)*10+' m'}
 function view(S){if(!S||!S.ok)return null;
-  return {car:S.car,heading:S.heading,speed:S.speed,limit:S.limit,route:S.route,goal:S.goal,state:S.state,next:S.next,after:S.after,dist_next:S.dist_next,remaining:S.remaining,eta_s:S.eta_s,to:S.to}}
+  return {car:S.car,heading:S.heading,speed:S.speed,limit:S.limit,route:S.route,goal:S.goal,state:S.state,next:S.next,after:S.after,dist_next:S.dist_next==null?S.dist_next:Math.round(S.dist_next*fman(S)),remaining:S.remaining,eta_s:S.eta_s,to:S.to}}
 /* lieux à venir sur l'itinéraire (bord droit) : le plus proche en bas, 4 au plus */
 function drawAhead(S){var el=document.getElementById('ahead'),A=S.ok&&S.route&&S.ahead?S.ahead.filter(function(a){return !HIDE[a[0]]}).slice(0,4):[];
   var key=JSON.stringify(A.map(function(a){return [a[0],gkm(a[1]*(S.scale||19))]}));if(key===el.dataset.k)return;el.dataset.k=key;
@@ -117,7 +120,7 @@ function needNet(S){if(!S.ok||netBusy)return;var c=S.car;if(netAt&&Math.hypot(c[
 function tick(){fetch('/state',{cache:'no-store'}).then(function(r){return r.json()}).then(function(S){
   affichage(S.affichage);
   var gk=S.game+':'+S.carte;if(S.ok&&S.game&&gk!==GAME){if(GAME){OV=DET=NET=null;netAt=detAt=null;if(BIG)loadOv()}GAME=gk}M=view(S);msg.style.display=S.ok?'none':'';msg.textContent=S.ok?'':'En attente du jeu : lance ETS2 ou ATS et monte dans le camion.';
-  pause.style.display=S.ok&&S.paused?'block':'none';var rd=document.getElementById('radar');if(S.ok&&S.radar!=null&&!BIG){rd.style.display='flex';rd.textContent='Radar · '+zcDist(S.radar)}else rd.style.display='none';var ro=document.getElementById('road'),RL=S.ok&&!BIG&&!HIDE.road&&zcRoadLabel(S.road);if(RL){ro.style.display='block';ro.textContent=RL.t;ro.style.background=RL.col[0];ro.style.color=RL.col[1]}else ro.style.display='none';drawBord(S);drawAhead(S);if(S.ok){drawJob(S);needNet(S)}else job.hidden=true}).catch(function(){M=null;msg.style.display='';msg.textContent='Serveur GPS injoignable : vérifie qu’il tourne sur le PC.'})
+  pause.style.display=S.ok&&S.paused?'block':'none';var rd=document.getElementById('radar');if(S.ok&&S.radar!=null&&!BIG){rd.style.display='flex';rd.textContent='Radar · '+zcDist(Math.round(S.radar*fman(S)))}else rd.style.display='none';var ro=document.getElementById('road'),RL=S.ok&&!BIG&&!HIDE.road&&zcRoadLabel(S.road);if(RL){ro.style.display='block';ro.textContent=RL.t;ro.style.background=RL.col[0];ro.style.color=RL.col[1]}else ro.style.display='none';drawBord(S);drawAhead(S);if(S.ok){drawJob(S);needNet(S)}else job.hidden=true}).catch(function(){M=null;msg.style.display='';msg.textContent='Serveur GPS injoignable : vérifie qu’il tourne sur le PC.'})
   .finally(function(){setTimeout(tick,200)})}
 /* ---- grande carte (zcBig) : nord en haut, glisser, pincer, molette ; suit le camion jusqu'au premier glisser ----
    loin : vue d'ensemble de toute la carte (/overview, une fois) ; près : réseau détaillé autour du centre (/net?r=) */
@@ -151,8 +154,11 @@ document.addEventListener('keydown',function(e){if(e.key==='m'||e.key==='M')setB
 function drawBig(){if(needFit&&M){needFit=false;if(M.route&&M.route.length>1)fitRoute()}if(follow&&M&&M.car){V.cx=M.car[0];V.cz=M.car[1]}needDet();
   var R=M?{route:M.route?{points:M.route,goal:M.goal}:null,car:M.car,heading:M.heading}:null;var bn=bigNet();zcBig(big,V,R,bn,vis(bn&&bn!==OV&&bn.poi?bn.poi:OV&&OV.poi))}
 /* ---- lieux et vue affichés : choisis sur la page du PC (section « Affichage du téléphone »), reçus avec /state ---- */
-var HIDE={},VUE=null;
-function affichage(A){if(!A)return;HIDE={};A.masques.forEach(function(k){HIDE[k]=1});if(A.vue!==VUE){VUE=A.vue;setBig(VUE==='carte')}}
+var HIDE={},VUE=null,UNITES='jeu';
+function affichage(A){if(!A)return;HIDE={};A.masques.forEach(function(k){HIDE[k]=1});UNITES=A.unites||'jeu';if(A.vue!==VUE){VUE=A.vue;setBig(VUE==='carte')}}
+/* facteur des distances courtes (manœuvre, radar) : 1 en mètres du monde, sinon l'échelle que le jeu applique ici même
+   (game_scale, ~19 hors agglomération et ~3 en ville), à défaut celle du trajet. Les distances longues sont déjà en km du jeu. */
+function fman(S){return UNITES==='monde'?1:(S&&(S.game_scale||S.scale))||1}
 ZT.dec=',';ZT.poiOver=true;ZT.poiR=22;ZT.toArrive=true;  // nom de la destination seulement sur la manœuvre d'arrivée  // virgule décimale, lieux redressés et plus grands dans la vue inclinée
 function vis(P){return P?P.filter(function(p){return !HIDE[p[0]]}):P}
 /* ---- ordinateur de bord (plugin v2) : pause (heures de jeu), prochaine aire, carburant, dégâts ---- */

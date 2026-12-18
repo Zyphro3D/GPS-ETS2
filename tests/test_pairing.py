@@ -349,7 +349,12 @@ class AffichageTest(unittest.TestCase):
             self.assertIn("village", a.genres)
             self.assertEqual(len(a.genres), 17)
             self.assertTrue(a.regler({"masques": ["gas", "inconnu", 3], "vue": "carte"}))
-            self.assertEqual(server.Affichage(p).d, {"masques": ["gas"], "vue": "carte"})
+            # sans la clé « unites » (fichier d'une version antérieure, ou page du PC ancienne) : défaut « jeu »
+            self.assertEqual(server.Affichage(p).d, {"masques": ["gas"], "vue": "carte", "unites": "jeu"})
+            self.assertTrue(a.regler({"masques": [], "vue": "carte", "unites": "monde"}))
+            self.assertEqual(server.Affichage(p).d["unites"], "monde")
+            self.assertTrue(a.regler({"masques": [], "vue": "carte", "unites": "x"}))
+            self.assertEqual(a.d["unites"], "jeu")
             for mauvais in ({}, {"masques": "gas", "vue": "carte"}, {"masques": [], "vue": "x"}, []):
                 self.assertFalse(a.regler(mauvais))
             self.assertEqual(a.d["vue"], "carte")

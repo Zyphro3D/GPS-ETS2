@@ -9,6 +9,7 @@ Lecture seule des .scs (rien n'est écrit dans le jeu ni redistribué). Sortie a
 [nom, sorte, x, z], plus companies {jeton: [[x, z, ville], …]} et cities {jeton: [nom, x, z]}.
 Repère : x, z du monde SCS en mètres, celui de la télémétrie.
 """
+import collections
 import glob
 import json
 import math
@@ -236,6 +237,11 @@ def radar_models(fs):
                 continue
             nm = re.search(r'(?:sign_name|name)\s*:\s*"([^"]*)"', body)
             label = nm.group(1) if nm else m.group(1)
+            # Panneau de limitation dont le dessin comporte un radar (vu le 18/12/2026 : « 3lane speedlimit 100 no
+            # overtaking trucks 60 speed camera », traffic_rule.limit_100_60) : il impose une règle de circulation,
+            # il ne flashe pas. Les vrais radars n'ont pas de traffic_rule, ou alors ils se déclarent speedcamera.
+            if 'traffic_rule:' in body and 'category: "speedcamera"' not in body:
+                continue
             if RADAR_SKIP.search(label + ' ' + re.sub(r'.*/', '', re.search(r'model_desc\s*:\s*"([^"]*)"', body).group(1) if 'model_desc' in body else '')):
                 continue
             v = jeton(m.group(1))
@@ -259,8 +265,10 @@ def jeton(nom):
 
 
 def radars(fs, region, want):
-    """positions des radars : jeton du modèle repéré dans les secteurs (.base et .aux), objet modèle (5) ou bord de route (36)
-    dont le jeton est à +0x39 du début ; position = (x, z) de l'en-tête. Sans lecteur .aux complet (format non documenté)."""
+    """positions des radars, avec le modèle qui les a fait repérer : (x, z, modèle). Jeton du modèle cherché dans les
+    secteurs (.base et .aux), objet modèle (5) ou bord de route (36) dont le jeton est à +0x39 du début ;
+    position = (x, z) de l'en-tête. Sans lecteur .aux complet (format non documenté).
+    Le modèle est gardé avec le lieu : c'est ce qui permet de voir d'où viennent des radars annoncés à tort."""
     out = []
     _d, files = fs.listdir('map/' + region)
     for f in files:
@@ -275,10 +283,11 @@ def radars(fs, region, want):
             pat = struct.pack('<I', ty)
             s0 = b.find(pat)
             while s0 >= 0:
-                if b[s0 + 0x39:s0 + 0x41] in want:
+                mod = want.get(b[s0 + 0x39:s0 + 0x41])
+                if mod is not None:
                     x, z = struct.unpack_from('<f', b, s0 + 0x0C)[0], struct.unpack_from('<f', b, s0 + 0x14)[0]
                     if math.isfinite(x) and math.isfinite(z) and abs(x) < 1e6 and abs(z) < 1e6:
-                        out.append((x, z))
+                        out.append((x, z, mod))
                 s0 = b.find(pat, s0 + 1)
     return out
 
@@ -612,16 +621,17 @@ def build(game, mods=()):
     grid = {}
     for v, (x, z) in enumerate(V2):
         grid.setdefault((int(x // 150), int(z // 150)), []).append(v)
-    nr = 0
-    for x, z in radars(fs, region, radar_models(fs)):
+    nr = collections.Counter()
+    for x, z, mod in radars(fs, region, radar_models(fs)):
         cx, cz = int(x // 150), int(z // 150)
         near = any(math.dist(V2[v], (x, z)) < 150 for dx in (-1, 0, 1) for dz in (-1, 0, 1) for v in grid.get((cx + dx, cz + dz), ()))
         cell = ('radar', round(x / 50), round(z / 50))
         if near and cell not in seen:
             seen.add(cell)
-            places.append(['', 'radar', round(x), round(z)])
-            nr += 1
-    print(f'radars : {nr}')
+            places.append([mod, 'radar', round(x), round(z)])
+            nr[mod] += 1
+    # détail par modèle : un modèle qui en pose beaucoup et que le joueur ne voit jamais flasher est un décor à écarter
+    print(f'radars : {sum(nr.values())} (' + ', '.join(f'{m} {n}' for m, n in nr.most_common()) + ')')
     print(f'villes : {len(city_pos)}, entreprises : {sum(len(v) for v in companies.values())} (sans accès : {lost})')
     progress(90, 'Écriture de la carte')
     build.debug = dict(vid=vid, V=V2, E=E2, newid=newid, mnodes=mnodes, items=items)

@@ -16,6 +16,11 @@ FMT2 = FMT + "ii3f5fI4f"
 SIZE2 = struct.calcsize(FMT2)
 FIELDS2 = FIELDS + ("rest_stop mandatory_break fuel fuel_range fuel_capacity wear_engine wear_transmission wear_cabin wear_chassis wear_wheels "
                     "trailer_connected trailer_wear_chassis trailer_wear_body trailer_wear_wheels cargo_damage").split()
+# version 3 (18/12/2026) : échelle locale de la carte (canal local.scale du SDK), -1 si le jeu ne la donne pas
+FMT3 = FMT2 + "f"
+SIZE3 = struct.calcsize(FMT3)
+FIELDS3 = FIELDS2 + ["local_scale"]
+LAYOUT = {1: (FMT, FIELDS), 2: (FMT2, FIELDS2), 3: (FMT3, FIELDS3)}
 NO_VALUE = 0x7FFFFFFF
 MAGIC = 0x3150475A
 
@@ -23,7 +28,7 @@ MAGIC = 0x3150475A
 class Telemetry:
     def __init__(self):
         self.mm = None
-        self.v2 = False
+        self.ver = 1
 
     def _open(self):
         # mmap avec tagname ouvre la mémoire si elle existe ; sinon Windows en crée une vide (magic = 0)
@@ -34,14 +39,14 @@ class Telemetry:
         if struct.unpack_from("<I", mm, 0)[0] != MAGIC:
             mm.close()
             return None
-        self.v2 = struct.unpack_from("<I", mm, 4)[0] >= 2
-        if self.v2:  # plugin récent : vue plus grande sur la même mémoire
+        self.ver = min(max(struct.unpack_from("<I", mm, 4)[0], 1), 3)
+        if self.ver > 1:  # plugin récent : vue plus grande sur la même mémoire
             try:
-                big = mmap.mmap(-1, SIZE2, tagname=NAME, access=mmap.ACCESS_READ)
+                big = mmap.mmap(-1, struct.calcsize(LAYOUT[self.ver][0]), tagname=NAME, access=mmap.ACCESS_READ)
                 mm.close()
                 return big
             except OSError:
-                self.v2 = False
+                self.ver = 1
         return mm
 
     def read(self):
@@ -52,7 +57,7 @@ class Telemetry:
                 return None
         for _ in range(20):
             s1 = struct.unpack_from("<I", self.mm, 8)[0]
-            fmt, fields = (FMT2, FIELDS2) if self.v2 else (FMT, FIELDS)
+            fmt, fields = LAYOUT[self.ver]
             raw = self.mm[:struct.calcsize(fmt)]
             if s1 % 2 == 0 and struct.unpack_from("<I", self.mm, 8)[0] == s1:
                 d = dict(zip(fields, struct.unpack(fmt, raw)))

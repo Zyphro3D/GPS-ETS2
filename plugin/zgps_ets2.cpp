@@ -16,7 +16,7 @@
 #pragma pack(push, 1)
 struct zgps_t {
     unsigned int magic;      // 'ZGP1'
-    unsigned int version;    // 2 (1 : sans les champs de l'ordinateur de bord)
+    unsigned int version;    // 3 (2 : sans local_scale ; 1 : sans les champs de l'ordinateur de bord)
     volatile unsigned int seq; // impair pendant l'écriture (lecture : relire si seq change ou est impair)
     unsigned int paused;
     double x, y, z;          // position monde (m), repère SCS : x est, z sud, y haut
@@ -39,8 +39,13 @@ struct zgps_t {
     float wear_engine, wear_transmission, wear_cabin, wear_chassis, wear_wheels;  // 0..1
     unsigned int trailer_connected;
     float trailer_wear_chassis, trailer_wear_body, trailer_wear_wheels, cargo_damage;  // 0..1
+    // version 3 (18/12/2026) : echelle locale de la carte (canal local.scale : 1 s reelle = local_scale s de jeu,
+    // ~19 hors agglomeration, moins en ville) ; -1 si le jeu ne fournit pas le canal (carte au 1:1)
+    float local_scale;
 };
 #pragma pack(pop)
+// Format d'echange avec app/telemetry.py (FMT3) : toute taille differente casserait la lecture.
+static_assert(sizeof(zgps_t) == 480, "zgps_t : taille attendue par app/telemetry.py (FMT3)");
 
 static HANDLE g_map = nullptr;
 static zgps_t *g = nullptr;
@@ -117,10 +122,11 @@ SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version, const scs_telemetry_in
     g = static_cast<zgps_t *>(MapViewOfFile(g_map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(zgps_t)));
     if (!g) { CloseHandle(g_map); g_map = nullptr; return SCS_RESULT_generic_error; }
     memset(&g_work, 0, sizeof g_work); memset(g, 0, sizeof(zgps_t));
-    g_work.paused = 1; g->magic = g_work.magic = 0x3150475A; g->version = g_work.version = 2;
+    g_work.paused = 1; g->magic = g_work.magic = 0x3150475A; g->version = g_work.version = 3;
     g_work.rest_stop = g_work.mandatory_break = NO_VALUE;
     g_work.fuel = g_work.fuel_range = g_work.fuel_capacity = -1.0f;
     g_work.trailer_wear_chassis = g_work.trailer_wear_body = g_work.trailer_wear_wheels = g_work.cargo_damage = -1.0f;
+    g_work.local_scale = -1.0f;
 
     p->register_for_event(SCS_TELEMETRY_EVENT_frame_end, on_frame_end, nullptr);
     p->register_for_event(SCS_TELEMETRY_EVENT_paused, on_pause, nullptr);
@@ -131,6 +137,7 @@ SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version, const scs_telemetry_in
     p->register_for_channel(SCS_TELEMETRY_TRUCK_CHANNEL_navigation_speed_limit, SCS_U32_NIL, SCS_VALUE_TYPE_float, SCS_TELEMETRY_CHANNEL_FLAG_none, on_float, &g_work.speed_limit);
     p->register_for_channel(SCS_TELEMETRY_TRUCK_CHANNEL_navigation_distance, SCS_U32_NIL, SCS_VALUE_TYPE_float, SCS_TELEMETRY_CHANNEL_FLAG_none, on_float, &g_work.nav_distance);
     p->register_for_channel(SCS_TELEMETRY_TRUCK_CHANNEL_navigation_time, SCS_U32_NIL, SCS_VALUE_TYPE_float, SCS_TELEMETRY_CHANNEL_FLAG_none, on_float, &g_work.nav_time);
+    p->register_for_channel(SCS_TELEMETRY_CHANNEL_local_scale, SCS_U32_NIL, SCS_VALUE_TYPE_float, SCS_TELEMETRY_CHANNEL_FLAG_none, on_wear, &g_work.local_scale);
     p->register_for_channel(SCS_TELEMETRY_CHANNEL_game_time, SCS_U32_NIL, SCS_VALUE_TYPE_u32, SCS_TELEMETRY_CHANNEL_FLAG_none, on_u32, &g_work.game_time);
     p->register_for_channel(SCS_TELEMETRY_CHANNEL_next_rest_stop, SCS_U32_NIL, SCS_VALUE_TYPE_s32, SCS_TELEMETRY_CHANNEL_FLAG_none, on_s32, &g_work.rest_stop);
     p->register_for_channel(SCS_TELEMETRY_CHANNEL_next_mandatory_break, SCS_U32_NIL, SCS_VALUE_TYPE_s32, SCS_TELEMETRY_CHANNEL_FLAG_none, on_s32, &g_work.mandatory_break);

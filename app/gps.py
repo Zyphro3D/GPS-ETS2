@@ -175,7 +175,9 @@ class Graph:
         sx, sz = self.xy[a][0] + ts * (self.xy[b][0] - self.xy[a][0]), self.xy[a][1] + ts * (self.xy[b][1] - self.xy[a][1])
         if ks == kg and (tg >= ts or not fl & 1):      # même tronçon, dans le bon sens : tout droit
             ut = direction is not None and ((tg >= ts) == back_dir)
-            return dict(nodes=[], points=[(sx, sz), (gx, gz)], edges=[ks], length=abs(tg - ts) * ln, uturn=ut)
+            # durée : la fraction du tronçon réellement parcourue (sans cela, un trajet sur un seul tronçon n'a pas d'arrivée estimée)
+            return dict(nodes=[], points=[(sx, sz), (gx, gz)], edges=[ks], length=abs(tg - ts) * ln,
+                        time=self.drive_time([ks]) * abs(tg - ts), uturn=ut)
 
         def h(v):
             return math.hypot(self.xy[v][0] - gx, self.xy[v][1] - gz)
@@ -394,6 +396,8 @@ class Navigator:
         i = self.steps.index(nxt)
         after = self.steps[i + 1] if i + 1 < len(self.steps) else None
         tm = self.route.get('time')
+        # remaining et dist_next : mètres du monde (ce que l'on parcourt vraiment) ; eta_s : secondes réelles.
+        # server.py met la distance restante et l'arrivée à l'échelle du jeu ; les manœuvres restent en mètres du monde.
         return dict(state='guiding', remaining=round(left), eta_s=round(tm * left / self.route['length']) if tm and self.route['length'] else None, next=nxt, after=after, dist_next=round(max(0.0, nxt['at'] - s)), attribution=ATTRIBUTION)
 
 

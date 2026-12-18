@@ -1,5 +1,13 @@
 # Versions
 
+## 0.7.7
+
+- Distances comme dans le jeu : la carte du jeu est compressée (environ 1 km parcouru pour 19 km annoncés, et moins en ville), et le GPS lit maintenant l'échelle que le jeu lui donne à chaque instant. La distance restante et l'heure d'arrivée sont celles du GPS du jeu pendant une mission, et à l'échelle du jeu le reste du temps.
+- Nouveau choix sur la page du PC, « Distances des manœuvres et des radars » : « Comme le jeu » (par défaut, les mêmes chiffres que le GPS du jeu) ou « Réellement parcourues » (la distance que l'on voit par le pare-brise).
+- Distance restante et heure d'arrivée prévue affichées dans le bandeau de mission, en rouge si l'arrivée tombe après l'heure limite.
+- Radars annoncés à tort : les grands panneaux de limitation dont le dessin comporte un radar (« 100 / 60 interdiction de doubler ») étaient pris pour des radars. Ils sont écartés ; refais la carte pour en profiter.
+- Heure d'arrivée aussi sur un trajet court (un seul tronçon de route) : elle manquait.
+
 ## 0.7.6
 
 - Gros mods dont l'archive ne donne pas sa liste de dossiers (ProMods : modèles, textures, médias) : plus signalés comme « illisibles » sur la page du PC, ils sont lus par leur contenu et montés comme les autres
