@@ -37,11 +37,27 @@ FIT_MAX = 3.0        # écart toléré entre nœuds du prefab placés et nœuds 
 # ---------- définitions (.sii) ----------
 
 def units(text, cls):
-    """{nom d'unité: corps} pour les unités « cls : nom { … } » d'un .sii en clair."""
+    """{nom d'unité: corps} pour les unités « cls : nom { … } » d'un .sii en clair.
+
+    L'unité finit à SON accolade fermante, trouvée en comptant les accolades. Chercher « \\n} » à la
+    place passait outre les fichiers dont les unités sont indentées (def/world/road_look.template.sii) :
+    le corps courait jusqu'au bout du fichier et ramassait les voies des unités suivantes, d'où des
+    routes à sens unique lues à double sens (chaussée de gauche empruntée) et des classes fausses."""
     out = {}
     for m in re.finditer(r'\b' + re.escape(cls) + r'\s*:\s*([\w.]+)\s*\{', text):
-        end = text.find('\n}', m.end())
-        out[m.group(1)] = text[m.end():end if end > 0 else len(text)]
+        prof, i, n = 1, m.end(), len(text)
+        while i < n and prof:
+            c = text[i]
+            if c == '"':                       # une chaîne peut contenir une accolade
+                i = text.find('"', i + 1)
+                if i < 0:
+                    i = n
+            elif c == '{':
+                prof += 1
+            elif c == '}':
+                prof -= 1
+            i += 1
+        out[m.group(1)] = text[m.end():i - 1 if not prof else n]
     return out
 
 

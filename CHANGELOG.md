@@ -4,9 +4,10 @@
 
 - Dégâts du camion sur une seule ligne : trois pictogrammes (camion, remorque, palette) suivis du pourcentage, dont la couleur va du vert au rouge quand l'usure monte. Les trois libellés et leurs barres sont remplacés.
 - Nouveau choix sur la page du PC, « Taille de l'écriture » : petite, normale, grande ou très grande. Agrandit la mission et l'ordinateur de bord, et élargit la colonne de droite quand l'appareil est couché.
-- Deux boutons **+** et **−** sur la carte complète, pour zoomer au doigt sans pincer.
+- Deux boutons **+** et **−** en bas à gauche de la carte complète, pour zoomer au doigt sans pincer.
 - La carte complète est redessinée façon Waze : chaussée claire bordée d'un liseré, autoroutes et nationales ambrées, itinéraire bleu épais.
 - Nouveau choix sur la page du PC, « Couleurs de la carte complète » : sombre (par défaut) ou clair. La vue de guidage reste sombre.
+- **Itinéraire qui passait sur la chaussée de gauche** (Macédoine, Grèce, Balkans de l'Ouest) : les définitions de routes du jeu étaient mal découpées, et 28 routes de cette région — dont les trois « sens unique » et trois terre-pleins centraux — étaient lues comme des autoroutes à double sens. Les terre-pleins ne sont plus praticables et les sens uniques sont respectés. **Refais la carte pour en profiter.** Le réseau du jeu de base n'était pas touché et ne change pas.
 - Nouveau choix sur la page du PC, « Voix » : l'appareil annonce les manœuvres à voix haute (à 1 km, à 300 m, puis au moment de tourner), le contresens et l'arrivée, avec les distances de l'écran. Touche l'écran une fois après l'ouverture de la page pour que le navigateur autorise le son.
 
 ## 0.7.7
