@@ -1,5 +1,14 @@
 # Versions
 
+## 0.7.8
+
+- Dégâts du camion sur une seule ligne : trois pictogrammes (camion, remorque, palette) suivis du pourcentage, dont la couleur va du vert au rouge quand l'usure monte. Les trois libellés et leurs barres sont remplacés.
+- Nouveau choix sur la page du PC, « Taille de l'écriture » : petite, normale, grande ou très grande. Agrandit la mission et l'ordinateur de bord, et élargit la colonne de droite quand l'appareil est couché.
+- Deux boutons **+** et **−** sur la carte complète, pour zoomer au doigt sans pincer.
+- La carte complète est redessinée façon Waze : chaussée claire bordée d'un liseré, autoroutes et nationales ambrées, itinéraire bleu épais.
+- Nouveau choix sur la page du PC, « Couleurs de la carte complète » : sombre (par défaut) ou clair. La vue de guidage reste sombre.
+- Nouveau choix sur la page du PC, « Voix » : l'appareil annonce les manœuvres à voix haute (à 1 km, à 300 m, puis au moment de tourner), le contresens et l'arrivée, avec les distances de l'écran. Touche l'écran une fois après l'ouverture de la page pour que le navigateur autorise le son.
+
 ## 0.7.7
 
 - Distances comme dans le jeu : la carte du jeu est compressée (environ 1 km parcouru pour 19 km annoncés, et moins en ville), et le GPS lit maintenant l'échelle que le jeu lui donne à chaque instant. La distance restante et l'heure d'arrivée sont celles du GPS du jeu pendant une mission, et à l'échelle du jeu le reste du temps.

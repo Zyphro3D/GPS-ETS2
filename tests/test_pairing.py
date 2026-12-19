@@ -349,12 +349,20 @@ class AffichageTest(unittest.TestCase):
             self.assertIn("village", a.genres)
             self.assertEqual(len(a.genres), 17)
             self.assertTrue(a.regler({"masques": ["gas", "inconnu", 3], "vue": "carte"}))
-            # sans la clé « unites » (fichier d'une version antérieure, ou page du PC ancienne) : défaut « jeu »
-            self.assertEqual(server.Affichage(p).d, {"masques": ["gas"], "vue": "carte", "unites": "jeu"})
+            # sans les clés ajoutées après coup (fichier d'une version antérieure, ou page du PC ancienne) : les défauts
+            self.assertEqual(server.Affichage(p).d, {"masques": ["gas"], "vue": "carte", "unites": "jeu",
+                                                     "texte": "normal", "theme": "sombre", "voix": False})
             self.assertTrue(a.regler({"masques": [], "vue": "carte", "unites": "monde"}))
             self.assertEqual(server.Affichage(p).d["unites"], "monde")
             self.assertTrue(a.regler({"masques": [], "vue": "carte", "unites": "x"}))
             self.assertEqual(a.d["unites"], "jeu")
+            # taille de l'écriture, thème et voix : valeurs contrôlées une à une, chacune retombe sur son défaut
+            self.assertTrue(a.regler({"masques": [], "vue": "carte", "texte": "grand", "theme": "clair", "voix": 1}))
+            self.assertEqual(server.Affichage(p).d["texte"], "grand")
+            self.assertEqual(server.Affichage(p).d["theme"], "clair")
+            self.assertIs(server.Affichage(p).d["voix"], True)
+            self.assertTrue(a.regler({"masques": [], "vue": "carte", "texte": "x", "theme": "x"}))
+            self.assertEqual((a.d["texte"], a.d["theme"], a.d["voix"]), ("normal", "sombre", False))
             for mauvais in ({}, {"masques": "gas", "vue": "carte"}, {"masques": [], "vue": "x"}, []):
                 self.assertFalse(a.regler(mauvais))
             self.assertEqual(a.d["vue"], "carte")

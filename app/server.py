@@ -548,16 +548,18 @@ MAX_BODY = 2048
 
 
 class Affichage:
-    """ce que montrent les téléphones, choisi sur la page du PC : genres de lieux masqués, vue (guidage ou carte)
-    et unités des distances de manœuvre. Gardé dans affichage.json."""
+    """ce que montrent les téléphones, choisi sur la page du PC : genres de lieux masqués, vue (guidage ou carte),
+    unités des distances de manœuvre, taille de l'écriture, thème de la grande carte et voix. Gardé dans affichage.json."""
     VUES = ("guidage", "carte")
     UNITES = ("jeu", "monde")   # « jeu » : comme le GPS du jeu (mètres du monde × échelle) ; « monde » : mètres réellement parcourus
+    TEXTES = ("petit", "normal", "grand", "enorme")   # taille de l'écriture des bandeaux (colonne de droite en mode paysage)
+    THEMES = ("sombre", "clair")                      # couleurs de la grande carte
 
     def __init__(self, path):
         with open(os.path.join(HERE, "lieux.js"), encoding="utf-8") as f:
             self.genres = re.findall(r"\['(\w+)','[^']+','#", f.read())
         self.path, self.lock = path, threading.Lock()
-        self.d = {"masques": [], "vue": "guidage", "unites": "jeu"}
+        self.d = {"masques": [], "vue": "guidage", "unites": "jeu", "texte": "normal", "theme": "sombre", "voix": False}
         try:
             with open(path, encoding="utf-8") as f:
                 self.d = self._lire(json.load(f)) or self.d
@@ -568,9 +570,12 @@ class Affichage:
         """choix valides de d ; None si d n'a pas la bonne forme."""
         if not isinstance(d, dict) or not isinstance(d.get("masques"), list) or d.get("vue") not in self.VUES:
             return None
-        # fichier écrit par une version antérieure au 18/12/2026 : pas de clé « unites », on prend le défaut
+        # un fichier (ou un envoi) d'une version antérieure n'a pas toutes les clés : chacune retombe sur son défaut
         return {"masques": [g for g in self.genres if g in d["masques"]], "vue": d["vue"],
-                "unites": d["unites"] if d.get("unites") in self.UNITES else "jeu"}
+                "unites": d["unites"] if d.get("unites") in self.UNITES else "jeu",
+                "texte": d["texte"] if d.get("texte") in self.TEXTES else "normal",
+                "theme": d["theme"] if d.get("theme") in self.THEMES else "sombre",
+                "voix": bool(d.get("voix"))}
 
     def regler(self, d):
         n = self._lire(d)
