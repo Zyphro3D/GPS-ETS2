@@ -1,8 +1,11 @@
 # Versions
 
-## 0.7.8
+## 0.7.9
 
 - Nouveau bouton **« Signaler un problème »** sur la page du PC : écris en une phrase ce qui ne va pas, le GPS joint tout seul son diagnostic, les dernières minutes de guidage (position, cap, itinéraire, manœuvres annoncées) et le morceau de carte autour, puis envoie le tout à Zyphro. C'est ce qui permet de rejouer la scène — un « il me fait tourner dans une route barrée » ne se corrige pas sans elle. Rien n'est envoyé sans ce clic, et si l'envoi n'aboutit pas (pas d'internet), le rapport est enregistré sur le PC pour être transmis à la main.
+
+## 0.7.8
+
 - Dégâts du camion sur une seule ligne : trois pictogrammes (camion, remorque, palette) suivis du pourcentage, dont la couleur va du vert au rouge quand l'usure monte. Les trois libellés et leurs barres sont remplacés.
 - Nouveau choix sur la page du PC, « Taille de l'écriture » : petite, normale, grande ou très grande. Agrandit la mission et l'ordinateur de bord, et élargit la colonne de droite quand l'appareil est couché.
 - Deux boutons **+** et **−** en bas à gauche de la carte complète, pour zoomer au doigt sans pincer.
