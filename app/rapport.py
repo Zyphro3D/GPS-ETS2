@@ -82,7 +82,7 @@ def reseau(router, x, z, r=RAYON_M):
     """réseau routier brut autour d'un point : sommets et tronçons avec longueur, nom, classe et drapeaux.
 
     C'est ce qui manque à net() pour comprendre un mauvais itinéraire : le numéro du tronçon, son sens unique
-    (drapeau 1), son rond-point (2), son absence du trafic du jeu (4), et sa classe.
+    (drapeau 1), son rond-point (2), son absence du trafic du jeu (4), son évitement par le GPS du jeu (16), et sa classe.
     """
     if router is None:
         return None

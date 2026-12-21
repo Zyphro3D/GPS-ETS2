@@ -64,6 +64,7 @@ def _item(b, s, v, it):
         it['hidden'] = bool(b[f + 3] & 0x02)
         it['secret'] = bool(b[f + 2] & 0x01)
         it['dlc'] = b[f + 6]
+        it['avoid'] = bool(b[f + 8] & 0x10)   # « GPS avoid » : le GPS du jeu n'y passe pas
         it['look'] = token(u64(b, f + 9))
         o = f + 9 + 8 + 0xB4
         it['start'], it['end'] = u64(b, o), u64(b, o + 8)

@@ -1,5 +1,10 @@
 # Versions
 
+## 0.7.10
+
+- **Itinéraire qui passait par une route barrée** (croix sur la carte du jeu) : certaines routes sont marquées dans la carte comme « à éviter par le GPS ». Le GPS du jeu respecte cette marque, le nôtre l'ignorait. Il contourne maintenant ces routes et n'y passe que s'il n'existe aucun autre chemin.
+- La carte se refait toute seule au premier lancement de cette version. La correction des sens uniques des Balkans (0.7.8) ne s'appliquait qu'en refaisant la carte à la main : c'est maintenant fait pour tout le monde.
+
 ## 0.7.9
 
 - Nouveau bouton **« Signaler un problème »** sur la page du PC : écris en une phrase ce qui ne va pas, le GPS joint tout seul son diagnostic, les dernières minutes de guidage (position, cap, itinéraire, manœuvres annoncées) et le morceau de carte autour, puis envoie le tout à Zyphro. C'est ce qui permet de rejouer la scène — un « il me fait tourner dans une route barrée » ne se corrige pas sans elle. Rien n'est envoyé sans ce clic, et si l'envoi n'aboutit pas (pas d'internet), le rapport est enregistré sur le PC pour être transmis à la main.

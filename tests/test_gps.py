@@ -165,3 +165,13 @@ D = graph([(0, 0), (0, 1000), (0, 2000), (-500, 1000)], [(0, 1, 1000, 0, 0, 0), 
 r = D.route((0, 1500), (-400, 1000), (0, 1), gps.TRUCK_UTURN_M, gps.TRUCK_UTURN_M)
 ok(r is not None and r['length'] > 0, 'seule issue derrière : itinéraire trouvé malgré la pénalité')
 print('tests du mode camion terminés')
+
+# route barrée (flag 16, « GPS avoid » du jeu) : contournée même par un détour bien plus de 4 fois plus long, prise si c'est la seule issue
+D = graph([(0, 0), (0, 100), (2000, 0), (2000, 100), (0, -100), (0, 200)],
+          [[0, 1, 100, 0, 1, 16], [0, 2, 2000, 1, 1, 0], [2, 3, 100, 1, 1, 0], [3, 1, 2000, 2, 1, 0],
+           [4, 0, 100, 0, 1, 0], [1, 5, 100, 0, 1, 0]])
+r = D.route((0, -90), (0, 190), (0, 1), gps.TRUCK_UTURN_M, gps.TRUCK_UTURN_M)
+ok(r and 0 not in r['edges'], 'route barrée contournée par un détour de 4 km : %s' % (r and r['edges']))
+S = graph([(0, 0), (0, 100), (0, 200)], [[0, 1, 100, 0, 1, 0], [1, 2, 100, 0, 1, 16]])
+r = S.route((0, 10), (0, 190))
+ok(r and round(r['length']) == 180, 'route barrée, seule issue : prise, longueur annoncée sans la pénalité')

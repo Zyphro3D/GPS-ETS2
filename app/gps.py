@@ -2,7 +2,8 @@
 
 Moteur repris de ZCoach (12/12/2026). Données : carte construite par build_map.py, repère x, z du jeu, en mètres.
   nodes [x, z, …], names [], edges [a, b, longueur, nom|-1, classe, flags, …] ;
-  flags 1 = sens unique a→b, 2 = rond-point, 4 = hors des routes du trafic du jeu (évité : coût × 4).
+  flags 1 = sens unique a→b, 2 = rond-point, 4 = hors des routes du trafic du jeu (évité : coût × 4),
+  16 = évité par le GPS du jeu (« GPS avoid » de l'éditeur de carte) : pris seulement si c'est la seule issue.
 Gauche et droite dans le repère du jeu (mesuré sur PC, voir rpclient.guide) : un virage à droite donne
 un produit vectoriel ux·vz − uz·vx positif entre la direction d'arrivée u et celle de sortie v.
 Noms de rues : © les contributeurs d'OpenStreetMap (ODbL), mention affichée avec les noms.
@@ -18,6 +19,7 @@ SNAP_M = 40.0         # au-delà, la voiture n'est pas sur le réseau
 OFF_ROUTE_M = 40.0    # hors de l'itinéraire au-delà de cette distance…
 OFF_ROUTE_S = 3.0     # … pendant ce temps : recalcul
 AVOID = 4.0           # coût des tronçons absents du trafic du jeu
+BARRED_M = 20000.0    # coût ajouté à chaque tronçon évité par le GPS du jeu (drapeau 16)
 ARRIVED_M = 30.0
 UTURN_M = 250.0       # coût d'un demi-tour au départ (en mètres de route) : continuer jusqu'au carrefour suivant si ce n'est pas bien plus long
 WRONG_M = 40.0        # on s'éloigne le long de l'itinéraire de plus que cela : contresens, demi-tour demandé
@@ -70,7 +72,7 @@ class Graph:
         self.speeds = sp if len(sp) == len(self.edges) else []   # km/h par tronçon (-1 sans limite, 0 inconnue), d'après OSM
         self.out = [[] for _ in self.xy]       # sommet → [(voisin, n° de tronçon, coût)]
         for k, (a, b, ln, _nm, _cl, fl) in enumerate(self.edges):
-            c = ln * (AVOID if fl & 4 else 1.0)
+            c = ln * (AVOID if fl & 4 else 1.0) + (BARRED_M if fl & 16 else 0.0)
             self.out[a].append((b, k, c))
             if not fl & 1:
                 self.out[b].append((a, k, c))

@@ -126,3 +126,14 @@ class TestEchantillons:
         assert n == 2, "un secteur par jeu, le jeu sans carte construite est sauté"
         assert noms == ["ats/manifeste.txt", "ats/usa/sec+0003-0000.base",
                         "ets2/europe/sec+0003-0000.base", "ets2/manifeste.txt"]
+
+
+def test_route_evitee_par_le_gps_du_jeu():
+    """« GPS avoid » = 9e octet des drapeaux, bit 4 : seul ce bit marque la route comme évitée."""
+    for octet, bit, attendu in ((8, 4, True), (8, 3, False), (7, 4, False)):
+        drapeaux = bytearray(9)
+        drapeaux[octet] = 1 << bit
+        b = entete(mapread.T_ROAD) + bytes(drapeaux) + b'\0' * 0x300
+        it = {'type': mapread.T_ROAD}
+        mapread._item(b, 0, 907, it)
+        assert it['avoid'] is attendu

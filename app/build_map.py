@@ -404,7 +404,7 @@ def build(game, mods=()):
                 E.append((prev, v, round(ln, 1), -1, cl, flags))
             prev = v
 
-    nroad = skipped = 0
+    nroad = skipped = navoid = 0
     for it in items:
         if it['type'] != mapread.T_ROAD:   # « cachée » = absente de la carte du jeu, mais praticable
             continue
@@ -418,8 +418,9 @@ def build(game, mods=()):
         pa, pb = (a['x'], a['z']), (b['x'], b['z'])
         mid = hermite(pa, pb, fwd(a['q']), fwd(b['q']))
         seq = [(it['start'], pa)] + [(None, p) for p in mid] + [(it['end'], pb)]
-        chain(seq[::-1] if lk[1] < 0 else seq, lk[0], 1 if lk[1] else 0)
+        chain(seq[::-1] if lk[1] < 0 else seq, lk[0], (1 if lk[1] else 0) | (16 if it.get('avoid') else 0))
         nroad += 1
+        navoid += bool(it.get('avoid'))
 
     ppd_cache, nprefab, badfit, nclique, nfixed = {}, 0, 0, 0, 0
     prefab_pois = []
@@ -498,7 +499,7 @@ def build(game, mods=()):
                 par[root(a)] = root(ent[0])
                 nfixed += 1
         nprefab += 1
-    print(f'routes : {nroad} (sans véhicules : {skipped}), carrefours : {nprefab} (mal placés : {badfit}, reliés en direct : {nclique}, entrées raccordées : {nfixed}), '
+    print(f'routes : {nroad} (sans véhicules : {skipped}, évitées par le GPS du jeu : {navoid}), carrefours : {nprefab} (mal placés : {badfit}, reliés en direct : {nclique}, entrées raccordées : {nfixed}), '
           f'graphe : {len(V)} sommets, {len(E)} tronçons ({time.time() - t0:.1f} s)')
     progress(55, 'Ferries et morceaux isolés')
 
