@@ -25,7 +25,9 @@ sys.path.insert(0, HERE)
 import diagnostic  # noqa: E402  (fichier de diagnostic à envoyer)
 import gps  # noqa: E402  (itinéraire, manœuvres, recalcul)
 import qr  # noqa: E402  (code QR de l'appairage)
+import rapport  # noqa: E402  (rapport de bug envoyé d'un clic depuis la page du PC)
 
+MAX_RAPPORT = 1_900_000   # le point d'entrée refuse au-delà de 2 Mo : on allège avant d'envoyer
 NET_R = 3000.0  # rayon du réseau envoyé à la page autour du camion (m)
 RADAR_AHEAD, RADAR_NEAR = 800.0, 25.0
 STOP_AHEAD, STOP_NEAR = 400000.0, 250.0  # prochaine aire / station : à moins de 250 m du tracé (bretelle comprise)
@@ -629,6 +631,7 @@ def _page(name, minimap=False):
 
 def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=None):
     """pairing : appareils autorisés (pairing.Pairing) ; hooks : lanceur (fenêtre, zone de notification, mise à jour), facultatif."""
+    tampon = rapport.Tampon()   # dernières minutes de guidage, en mémoire : jointes au rapport de bug
     import pairing as P
     pages = {"gps": _page("gps.html", True), "pair": _page("pair.html"), "pc": _page("pc.html")}
     lock = threading.Lock()  # Navigator n'est pas prévu pour deux requêtes à la fois
@@ -720,6 +723,34 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
                 return self._get_phone(path, qs)
             return self._json({"erreur": "introuvable"}, 404)
 
+        def _rapport(self, d):
+            """POST /api/pc/rapport : rapport de bug envoyé au point d'entrée Zyphro (temporaire, voir rapport.py).
+
+            Le navigateur n'envoie rien lui-même : il donne la description, le GPS joint le diagnostic, les
+            dernières minutes de guidage et la carte autour, puis fait l'envoi. Si l'envoi échoue, le rapport
+            est rendu tel quel pour être enregistré et transmis à la main — le GPS ne dépend d'aucun site.
+            """
+            texte = str(d.get("description") or "").strip()
+            if not texte:
+                return self._json({"erreur": "décris le problème en quelques mots"}, 400)
+            etat = {"jeux": {g: "carte chargée" for g in sorted(maps.paths)}, "cartes": dict(maps.paths)}
+            if hooks and hasattr(hooks, "jeux_vus"):
+                etat["jeux"] = hooks.jeux_vus() or etat["jeux"]
+            try:
+                texte_diag = diagnostic.texte(etat)
+            except Exception as e:                      # un diagnostic qui casse ne doit pas empêcher le rapport
+                texte_diag = "diagnostic indisponible : %s" % type(e).__name__
+            with lock:
+                corps = rapport.construire(texte, etat, texte_diag, tampon, maps.get(), jeu=maps.running())
+            corps = rapport.alleger(corps, MAX_RAPPORT)
+            if d.get("sans_envoi"):                     # « enregistrer plutôt qu'envoyer »
+                return self._json({"ok": True, "rapport": corps, "poids": rapport.poids(corps)})
+            ok, info = rapport.envoyer(corps)
+            diagnostic.note("rapport de bug : " + ("envoyé (%s)" % info if ok else "échec (%s)" % info))
+            if ok:
+                return self._json({"ok": True, "id": info})
+            return self._json({"ok": False, "erreur": info, "rapport": corps}, 200)
+
         def _get_admin(self, path):
             if not self._local():
                 return self._json({"erreur": "réservé au PC du jeu"}, 403)
@@ -773,6 +804,7 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
                     m["game"], m["carte"] = router.game, getattr(router, "faite", 0)
                     with lock:
                         router.update(m, time.time())
+                tampon.ajoute(m)   # même sans carte : la position et la mission aident déjà à situer un problème
                 return self._json(m)
             if path == "/net" and router:
                 q = dict(p.split("=", 1) for p in qs.split("&") if "=" in p)
@@ -817,6 +849,8 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
             if not self._admin():
                 return self._json({"erreur": "réservé au PC du jeu"}, 403)
             act = path[8:]
+            if act == "rapport":
+                return self._rapport(d)
             if act == "decide":
                 ok = pairing.decide(str(d.get("rid", "")), d.get("allow") is True, d.get("name"))
             elif act == "revoke":

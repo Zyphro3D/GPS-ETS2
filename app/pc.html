@@ -28,6 +28,8 @@ button{min-height:2.6rem;padding:.35rem 1.2rem;border:1px solid #3a4856;border-r
 button.p{background:var(--ok);border-color:var(--ok);color:#0b1a12}button.d{color:var(--bad)}
 button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
 table{width:100%;border-collapse:collapse}td{padding:.45rem .3rem;border-top:1px solid var(--line);vertical-align:middle}
+textarea{width:100%;box-sizing:border-box;padding:.5rem .6rem;border:1px solid #3a4856;border-radius:.5rem;background:#0b1118;color:var(--txt);font:inherit;resize:vertical}
+textarea:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
 td input{width:100%;box-sizing:border-box;padding:.3rem .4rem;border:1px solid #3a4856;border-radius:.4rem;background:#0b1118;color:var(--txt);font:inherit}
 ol{margin:.3rem 0 0;padding-left:1.3rem}li{margin:.25rem 0}
 a{color:var(--ok)}
@@ -115,6 +117,13 @@ h3{margin:1rem 0 .4rem;font-size:1.05rem}
   <section aria-labelledby="h-diag">
     <h2 id="h-diag">Un problème ?</h2>
     <p class="mut" style="margin:0 0 .6rem">Enregistre le fichier de diagnostic et envoie-le : il dit la version du GPS, les jeux trouvés, les mods de carte actifs, le résultat de la construction de la carte et ce que répond le navigateur du téléphone. Ni mot de passe, ni adresse du réseau, ni nom de compte.</p>
+    <h3>Signaler un problème</h3>
+    <p class="mut" style="margin:0 0 .6rem">Dis en une phrase ce qui ne va pas, puis envoie : le GPS joint tout seul son diagnostic, les dernières minutes de guidage (position, itinéraire, manœuvres annoncées) et le morceau de carte autour. C’est ce qui permet de rejouer la scène et de corriger. Fais-le peu après le problème, sans quitter la partie.</p>
+    <label class="mut" for="bugtxt">Que s’est-il passé ?</label>
+    <textarea id="bugtxt" rows="3" maxlength="4000" placeholder="Exemple : il me fait tourner à droite alors que la route est barrée, juste avant la livraison à Munich."></textarea>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><button type="button" class="p" id="bug">Envoyer le rapport</button><button type="button" id="bugsave">Enregistrer le rapport</button></div>
+    <p id="bugmsg" class="mut" style="margin:.6rem 0 0" role="status"></p>
+    <h3>Fichiers à enregistrer</h3>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" id="diag">Enregistrer le fichier de diagnostic</button><button type="button" id="sect">Enregistrer les secteurs illisibles</button></div>
     <p class="mut" style="margin:.6rem 0 0">Les secteurs illisibles sont les morceaux de carte d’un mod que le GPS ne sait pas encore lire : c’est ce qui laisse des coins vides. Le fichier ne contient que ces morceaux de carte du jeu, rien de personnel. Sans coin vide signalé, il n’y a rien à enregistrer.</p>
   </section>
@@ -205,9 +214,26 @@ document.addEventListener('click',function(e){var b=e.target.closest('button');i
   else if(b.id==='renew')api('/api/pc/invite',{});
   else if(b.id==='updchk')api('/api/pc/update_check',{});
   else if(b.id==='updgo')api('/api/pc/update_apply',{});
+  else if(b.id==='bug'||b.id==='bugsave')rapport(b,b.id==='bugsave');
   else if(b.id==='diag')telecharger(b,'/api/pc/diagnostic','zgps-diagnostic.txt');
   else if(b.id==='sect')telecharger(b,'/api/pc/secteurs','zgps-secteurs.zip');
 });
+/* Rapport de problème : la page ne fournit que la description, le GPS rassemble et envoie le reste.
+   Si l'envoi échoue (pas d'internet, point d'entrée injoignable), le rapport est rendu ici pour être
+   enregistré et transmis à la main : le GPS ne dépend d'aucun site pour fonctionner. */
+function enregistre(obj,nom){var u=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'})),
+  a=document.createElement('a');a.href=u;a.download=nom;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u)},5000)}
+function rapport(b,local){var t=$('bugtxt').value.trim(),m=$('bugmsg');
+  if(!t){m.textContent='Dis d’abord ce qui ne va pas.';$('bugtxt').focus();return}
+  var txt=b.textContent;b.disabled=true;b.textContent=local?'Préparation…':'Envoi…';m.textContent='';
+  api('/api/pc/rapport',{description:t,sans_envoi:!!local}).then(function(r){
+    if(local&&r.rapport){enregistre(r.rapport,'zgps-rapport.json');m.textContent='Rapport enregistré ('+Math.round((r.poids||0)/1024)+' Ko). Envoie-le à Zyphro.';return}
+    if(r.ok){$('bugtxt').value='';m.textContent='Rapport envoyé. Merci : '+(r.id||'')+'';return}
+    if(r.rapport){enregistre(r.rapport,'zgps-rapport.json');m.textContent='Envoi impossible ('+(r.erreur||'')+'). Le rapport vient d’être enregistré : envoie-le à Zyphro.';return}
+    m.textContent='Échec : '+(r.erreur||'le GPS répond ?')})
+  .catch(function(){m.textContent='Échec : le GPS répond ?'})
+  .then(function(){b.disabled=false;b.textContent=txt})}
 /* ces fichiers demandent l'en-tête X-ZGPS : on les récupère nous-mêmes, puis le navigateur demande où enregistrer */
 function telecharger(b,url,nom){var txt=b.textContent;b.disabled=true;b.textContent='Préparation…';
   fetch(url,{headers:{'X-ZGPS':'pc'},cache:'no-store'}).then(function(r){
