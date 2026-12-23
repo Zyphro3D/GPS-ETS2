@@ -102,7 +102,7 @@ function drawJob(S){var J=S.job;if(!J){job.hidden=true;lastJob='';return}
   var rm=S.remaining||null,em=S.eta_s!=null&&S.game_time!=null?Math.round(S.eta_s/60):null,arr=em!=null?S.game_time+em:null;
   var left=J.delivery_time-S.game_time,key=JSON.stringify([J,Math.floor(left/10),rm&&Math.round(rm/1000),arr]);if(key===lastJob)return;lastJob=key;
   var lh=Math.abs(left),txt=(left<0?'Retard ':'Reste ')+Math.floor(lh/60)+' h '+('0'+lh%60).slice(-2);
-  job.innerHTML='<div class="to"><b>'+esc(J.dst_company||J.dst_city)+' · '+esc(J.dst_city)+'</b><span>'+esc(J.cargo)+(J.cargo_mass?' · '+Math.round(J.cargo_mass/1000)+' t':'')+' — depuis '+esc(J.src_city)+'</span></div>'+
+  job.innerHTML='<div class="to"><b>'+esc(J.dst_company||J.dst_city)+(J.dst_city&&J.dst_company?' · '+esc(J.dst_city):'')+'</b><span>'+esc(J.cargo)+(J.cargo_mass?' · '+Math.round(J.cargo_mass/1000)+' t':'')+' — depuis '+esc(J.src_city)+'</span></div>'+
     (rm?'<div class="num'+(arr!=null&&arr>J.delivery_time?' late':'')+'"><b>'+gkm(rm)+'</b><span>'+(arr!=null?'arrivée '+gameClock(arr):'restants')+'</span></div>':'')+
     '<div class="num'+(left<0?' late':'')+'"><b>Limite '+gameClock(J.delivery_time)+'</b><span>'+(left<0?'en retard de ':'encore ')+txt.replace(/^(Retard|Reste) /,'')+'</span></div><div class="num"><b>'+money(J.income)+'</b><span>'+J.planned_km+' km au total</span></div>';job.hidden=false}
 /* unités du jeu : la carte est à l'échelle ~1:19 ; le GPS du jeu donne sa distance (km du jeu) et sa durée (temps de jeu).

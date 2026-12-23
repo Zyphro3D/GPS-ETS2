@@ -63,7 +63,7 @@ class Tampon:
             "next": man(m.get("next")), "after": man(m.get("after")),
             "dist_next": m.get("dist_next"), "remaining": m.get("remaining"),
             "game_m": m.get("game_m"), "scale": m.get("scale"),
-            "job": {k: m["job"][k] for k in ("dst_company", "dst_city", "cargo") if isinstance(m.get("job"), dict) and k in m["job"]} or None,
+            "job": {k: m["job"][k] for k in ("dst_company", "dst_city", "cargo", "kind", "bus_stop_type", "bus_stop_id", "bus_stop_name") if isinstance(m.get("job"), dict) and k in m["job"]} or None,
         })
         vieux = t - TAMPON_S
         if self.points[0]["t"] < vieux or len(self.points) > TAMPON_MAX:

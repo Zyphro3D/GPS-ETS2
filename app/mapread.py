@@ -119,6 +119,10 @@ def _item(b, s, v, it):
         it['node'] = u64(b, f + 0x15)
         return f + 0x1D + 0x0C
     if t == T_BUSSTOP:
+        # ordre vérifié le 23/12/2026 sur ETS2 (secteurs 907) : 90 nœuds connus sur 90 ; ville vide pour quelques arrêts
+        it['city'] = token(u64(b, f + 5))
+        it['prefab'] = u64(b, f + 5 + 8)
+        it['node'] = u64(b, f + 5 + 0x10)
         return f + 0x05 + 0x08 + 0x08 + 0x08
     if t == T_TRIGGER:
         o = _counted(b, f + 0x05, 8)

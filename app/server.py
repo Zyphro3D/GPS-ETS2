@@ -57,6 +57,10 @@ class Router:
         self.g = gps.Graph(d)
         self.cities = {tok: v for tok, v in d.get("cities", {}).items()}
         self.companies = d.get("companies", {})
+        self.bus_by_city = {}  # jeton de ville -> arrêts de bus [(x, z, sommet x, sommet z)] (cartes MAP_FORMAT >= 9)
+        for c, x, z, gx, gz in d.get("bus_stops", []):
+            self.bus_by_city.setdefault(c, []).append((x, z, gx, gz))
+        self._bus_seen = set()
         self.by_name = {}
         for tok, name in d.get("company_names", {}).items():
             self.by_name.setdefault(norm(name), []).append(tok)
@@ -85,10 +89,15 @@ class Router:
         self.key = None
         self.goal = None
 
-    def depot(self, company, city, x, z):
+    def depot(self, company, city, x, z, company_id="", city_id=""):
         """dépôt d'arrivée (gx, gz) : entreprise par son nom affiché, puis la ville ; sinon le dépôt de l'entreprise le plus proche du camion.
         shortcut: le plugin donne les noms affichés (langue du jeu) ; une ville traduite peut ne pas correspondre, alors on prend le plus proche.
         Lire les jetons dans le plugin quand on retouchera la DLL."""
+        if company_id in self.companies:   # plugin v4 : jetons de la destination, indépendants de la langue du jeu
+            sites = self.companies[company_id]
+            here = [s for s in sites if city_id and s[2] == city_id]
+            s = min(here or sites, key=lambda s: math.hypot(s[0] - x, s[1] - z))
+            return s[3], s[4]
         toks = self.by_name.get(norm(company), [])
         sites = [s for t in toks for s in self.companies.get(t, [])]
         if not sites:
@@ -98,12 +107,38 @@ class Router:
         s = min(here or sites, key=lambda s: math.hypot(s[0] - x, s[1] - z))
         return s[3], s[4]
 
+    def bus_stop(self, typ, sid, name, x, z):
+        """arrêt d'une ligne d'autocar (gx, gz). Le SDK dit seulement que pour le genre « city » l'identifiant est le jeton
+        de la ville ; on essaie donc l'identifiant comme jeton de ville, puis le nom affiché comme nom de ville.
+        shortcut: plusieurs arrêts dans la ville = le plus proche de l'autocar ; à affiner quand le relevé bus_job du
+        game.log.txt d'un joueur aura montré les autres genres d'arrêt."""
+        city = sid if sid in self.cities else next((t for t, v in self.cities.items() if norm(v[0]) == norm(name)), None)
+        stops = self.bus_by_city.get(city or sid, [])
+        if stops:
+            s = min(stops, key=lambda s: math.hypot(s[0] - x, s[1] - z))
+            return s[2], s[3]
+        if (typ, sid) not in self._bus_seen:
+            self._bus_seen.add((typ, sid))
+            diagnostic.note(f"ligne d'autocar : arrêt introuvable sur la carte (genre {typ!r}, id {sid!r}, nom {name!r})")
+        if city:   # ville connue sans arrêt lu : son centre, mieux que rien
+            return self.cities[city][1], self.cities[city][2]
+        return None
+
     def update(self, m, t):
         J = m.get("job")
         x, z = m["car"]
-        key = (J["dst_company"], J["dst_city"]) if J else None
+        if J and J.get("kind") == 3:
+            key = ("bus", J["bus_stop_type"], J["bus_stop_id"], J["bus_stop_name"])
+        else:
+            key = (J["dst_company"], J["dst_city"], J.get("dst_company_id", ""), J.get("dst_city_id", "")) if J else None
         if key != self.key:
-            self.key, self.goal = key, (self.depot(key[0], key[1], x, z) if key else None)
+            self.key = key
+            if key is None:
+                self.goal = None
+            elif key[0] == "bus":
+                self.goal = self.bus_stop(key[1], key[2], key[3], x, z)
+            else:
+                self.goal = self.depot(key[0], key[1], x, z, key[2], key[3])
         if self.goal is None:
             self.guide.clear()
             return
@@ -369,6 +404,11 @@ def to_view(d):
     if d["on_job"]:
         m["job"] = {k: d[k] for k in ("src_city", "src_company", "dst_city", "dst_company", "cargo", "income",
                                       "delivery_time", "planned_km", "cargo_mass")}
+        if "job_kind" in d:  # plugin v4
+            m["job"].update(kind=d["job_kind"], dst_company_id=d["dst_company_id"], dst_city_id=d["dst_city_id"])
+            if d["job_kind"] == 3:  # ligne d'autocar : la destination est l'arrêt de l'étape en cours
+                m["job"].update(bus_stop_type=d["bus_stop_type"], bus_stop_id=d["bus_stop_id"], bus_stop_name=d["bus_stop_name"],
+                                cargo=f"Ligne d'autocar · étape {d['bus_stage'] + 1}/{max(d['bus_stages'], 1)}")
     return m
 
 

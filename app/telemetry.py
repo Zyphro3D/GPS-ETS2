@@ -20,7 +20,15 @@ FIELDS2 = FIELDS + ("rest_stop mandatory_break fuel fuel_range fuel_capacity wea
 FMT3 = FMT2 + "f"
 SIZE3 = struct.calcsize(FMT3)
 FIELDS3 = FIELDS2 + ["local_scale"]
-LAYOUT = {1: (FMT, FIELDS), 2: (FMT2, FIELDS2), 3: (FMT3, FIELDS3)}
+# version 4 (23/12/2026) : genre de mission (1 fret, 2 véhicules, 3 ligne d'autocar), jetons de la destination,
+# arrêt de destination de l'étape en cours d'une ligne d'autocar
+FMT4 = FMT3 + "I64s64sII32s64s64sI"
+SIZE4 = struct.calcsize(FMT4)
+FIELDS4 = FIELDS3 + ("job_kind dst_city_id dst_company_id bus_stages bus_stage bus_stop_type bus_stop_id bus_stop_name "
+                     "bus_arrival").split()
+LAYOUT = {1: (FMT, FIELDS), 2: (FMT2, FIELDS2), 3: (FMT3, FIELDS3), 4: (FMT4, FIELDS4)}
+TEXTS = ("src_city", "src_company", "dst_city", "dst_company", "cargo",
+         "dst_city_id", "dst_company_id", "bus_stop_type", "bus_stop_id", "bus_stop_name")
 NO_VALUE = 0x7FFFFFFF
 MAGIC = 0x3150475A
 
@@ -39,7 +47,7 @@ class Telemetry:
         if struct.unpack_from("<I", mm, 0)[0] != MAGIC:
             mm.close()
             return None
-        self.ver = min(max(struct.unpack_from("<I", mm, 4)[0], 1), 3)
+        self.ver = min(max(struct.unpack_from("<I", mm, 4)[0], 1), max(LAYOUT))
         if self.ver > 1:  # plugin récent : vue plus grande sur la même mémoire
             try:
                 big = mmap.mmap(-1, struct.calcsize(LAYOUT[self.ver][0]), tagname=NAME, access=mmap.ACCESS_READ)
@@ -61,8 +69,9 @@ class Telemetry:
             raw = self.mm[:struct.calcsize(fmt)]
             if s1 % 2 == 0 and struct.unpack_from("<I", self.mm, 8)[0] == s1:
                 d = dict(zip(fields, struct.unpack(fmt, raw)))
-                for k in ("src_city", "src_company", "dst_city", "dst_company", "cargo"):
-                    d[k] = d[k].split(b"\0", 1)[0].decode("utf-8", "replace")
+                for k in TEXTS:
+                    if k in d:
+                        d[k] = d[k].split(b"\0", 1)[0].decode("utf-8", "replace")
                 # Vu en jeu (11/12) : le jeu envoie une valeur négative (-1 m/s) quand la limite est inconnue
                 d["speed_limit"] = max(d["speed_limit"], 0.0)
                 return d

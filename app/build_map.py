@@ -587,9 +587,9 @@ def build(game, mods=()):
     grid2 = {}  # sommets gardés par case de 300 m : dépôt sans entrée reliée -> sommet le plus proche à 300 m au plus
     for v, (x, z) in enumerate(V2):
         grid2.setdefault((int(x // 300), int(z // 300)), []).append(v)
-    companies, lost = {}, 0
+    companies, bus_stops, lost = {}, [], 0
     for it in items:
-        if it['type'] != mapread.T_COMPANY:
+        if it['type'] not in (mapread.T_COMPANY, mapread.T_BUSSTOP):
             continue
         n = mnodes.get(it['node'])
         x, z = (n['x'], n['z']) if n else (it['x'], it['z'])
@@ -604,6 +604,9 @@ def build(game, mods=()):
             if g is None or math.dist(V2[g], (x, z)) > 300:
                 lost += 1
                 continue
+        if it['type'] == mapread.T_BUSSTOP:   # arrêt de ligne d'autocar : [ville, x, z, sommet x, sommet z]
+            bus_stops.append([it['city'], round(x, 1), round(z, 1), V2[g][0], V2[g][1]])
+            continue
         companies.setdefault(it['name'], []).append([round(x, 1), round(z, 1), near, V2[g][0], V2[g][1]])
     # lieux de la carte du jeu (genres de zcPin) ; un parking = plusieurs déclencheurs : un seul par case de 200 m
     seen = set()
@@ -649,12 +652,12 @@ def build(game, mods=()):
             nr[mod] += 1
     # détail par modèle : un modèle qui en pose beaucoup et que le joueur ne voit jamais flasher est un décor à écarter
     print(f'radars : {sum(nr.values())} (' + ', '.join(f'{m} {n}' for m, n in nr.most_common()) + ')')
-    print(f'villes : {len(city_pos)}, entreprises : {sum(len(v) for v in companies.values())} (sans accès : {lost})')
+    print(f'villes : {len(city_pos)}, entreprises : {sum(len(v) for v in companies.values())}, arrêts de bus : {len(bus_stops)} (sans accès : {lost})')
     progress(90, 'Écriture de la carte')
     build.debug = dict(vid=vid, V=V2, E=E2, newid=newid, mnodes=mnodes, items=items)
     return dict(format='zcoach-gps', version=2, map=region, classes=CLASSES + ['ferry'],
                 nodes=[c for p in V2 for c in p], names=[], edges=[c for e in E2 for c in e],
-                places=places, cities=city_pos, companies=companies,
+                places=places, cities=city_pos, companies=companies, bus_stops=bus_stops,
                 company_names=company_names(fs))
 
 
