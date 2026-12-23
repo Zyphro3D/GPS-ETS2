@@ -1,5 +1,16 @@
 # Versions
 
+## 0.8.0
+
+- **Ferme le jeu avant d'installer cette version** : le plugin du jeu change, et le GPS ne peut pas le remplacer pendant que le jeu tourne. Tant que l'ancien plugin est en place, l'ancien affichage reste.
+- **Mission de fret** : un fil de mission montre le chargement, la route avec sa barre de progression, puis la livraison avec la marge avant l'heure limite. Les dégâts du camion, de la remorque et de la cargaison restent visibles à côté.
+- Tant que la remorque n'est pas chargée, le GPS guide vers l'expéditeur, puis vers la livraison.
+- **Lignes d'autocar** : plan de ligne avec les arrêts et leurs horaires, l'avance ou le retard, les voyageurs à bord, leur satisfaction et les dégâts du bus. Le GPS guide vers l'arrêt suivant. Nouveauté pas encore essayée sur une vraie ligne : si quelque chose cloche, utilise « Signaler un problème » sur la page du PC.
+- **Pastilles d'alerte**, sans voix : amendes, péages et traversées pendant quelques secondes ; carburant bas ou moteur trop chaud tant que le voyant est allumé.
+- **Bilan de fin de mission** en plein écran, jusqu'à ce que tu reprennes la route.
+- American Truck Simulator : les montants sont en dollars.
+- La carte se refait toute seule au premier lancement de cette version, pour y ajouter les arrêts de bus.
+
 ## 0.7.10
 
 - **Itinéraire qui passait par une route barrée** (croix sur la carte du jeu) : certaines routes sont marquées dans la carte comme « à éviter par le GPS ». Le GPS du jeu respecte cette marque, le nôtre l'ignorait. Il contourne maintenant ces routes et n'y passe que s'il n'existe aucun autre chemin.

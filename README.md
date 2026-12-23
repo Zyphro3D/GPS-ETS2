@@ -7,6 +7,7 @@ Le GPS tourne sur le PC du jeu. Le téléphone ouvre simplement une page web par
 ## Fonctionnalités
 
 - **Guidage** : itinéraire vers la livraison, prochaine manœuvre, distance, limite de vitesse, heure limite de livraison.
+- **Fret et autocar** : fil de mission ou plan de ligne, dégâts, pastilles d'alerte et bilan de fin de mission.
 - **Carte de ton jeu** : construite sur ton PC à partir de tes fichiers, avec les régions que tu possèdes.
 - **Cartes de mods** : ajoutées quand tu ouvres ton profil dans le jeu, une fois ZGPS lancé. Un mod protégé, illisible pour ZGPS, est signalé sur la page du PC.
 - **Réglages sur le PC** : guidage ou carte complète, lieux affichés (stations, aires, radars…). Le téléphone suit, sans bouton par-dessus le guidage.
