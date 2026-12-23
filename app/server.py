@@ -130,7 +130,9 @@ class Router:
         if J and J.get("kind") == 3:
             key = ("bus", J["bus_stop_type"], J["bus_stop_id"], J["bus_stop_name"])
         else:
-            key = (J["dst_company"], J["dst_city"], J.get("dst_company_id", ""), J.get("dst_city_id", "")) if J else None
+            # marché de la cargaison, remorque pas encore chargée : on va d'abord chez l'expéditeur, comme le GPS du jeu
+            p = "src" if J and J.get("loaded") is False and J["src_company"] else "dst"
+            key = (J[p + "_company"], J[p + "_city"], J.get(p + "_company_id", ""), J.get(p + "_city_id", "")) if J else None
         if key != self.key:
             self.key = key
             if key is None:
@@ -142,7 +144,7 @@ class Router:
         if self.goal is None:
             self.guide.clear()
             return
-        st = self.guide.update(self.g, x, z, t, dict(name=J["dst_company"], x=self.goal[0], z=self.goal[1]),
+        st = self.guide.update(self.g, x, z, t, dict(name=key[0] if key[0] != "bus" else J["dst_company"], x=self.goal[0], z=self.goal[1]),
                                  heading=m["heading"], truck=True)
         v = self.guide.view()
         st.pop("attribution", None)
@@ -400,6 +402,12 @@ def to_view(d):
              "truck": wear("wear_engine", "wear_transmission", "wear_cabin", "wear_chassis", "wear_wheels"),
              "trailer": wear("trailer_wear_chassis", "trailer_wear_body", "trailer_wear_wheels") if d["trailer_connected"] else None,
              "cargo": round(d["cargo_damage"] * 100) if d["cargo_damage"] >= 0 and d["on_job"] else None}
+        if "odometer" in d:  # plugin v5
+            b.update(cruise=round(d["cruise"] * 3.6) if d["cruise"] > 0 else None,
+                     conso=round(d["consumption"] * 100, 1) if d["consumption"] > 0 else None,
+                     odo=round(d["odometer"]) if d["odometer"] >= 0 else None)
+            m["voyants"] = voyants(d)
+            m["mp_time"] = d["game_time"] + d["mp_offset"] if d["mp_offset"] else None
         m["bord"] = b
     if d["on_job"]:
         m["job"] = {k: d[k] for k in ("src_city", "src_company", "dst_city", "dst_company", "cargo", "income",
@@ -409,7 +417,90 @@ def to_view(d):
             if d["job_kind"] == 3:  # ligne d'autocar : la destination est l'arrêt de l'étape en cours
                 m["job"].update(bus_stop_type=d["bus_stop_type"], bus_stop_id=d["bus_stop_id"], bus_stop_name=d["bus_stop_name"],
                                 cargo=f"Ligne d'autocar · étape {d['bus_stage'] + 1}/{max(d['bus_stages'], 1)}")
+        if "stops" in d:  # plugin v5
+            su = lambda v: None if v in (None, 0xFFFFFFFF) else bool(v)
+            m["job"].update(market=d["job_market"], special=bool(su(d["special"])), loaded=su(d["cargo_loaded"]),
+                            loaded_time=d["loaded_time"] or None, unit_count=d["unit_count"], unit_mass=d["unit_mass"],
+                            src_city_id=d["src_city_id"], src_company_id=d["src_company_id"],
+                            fines=d["trip_fines"], fees=d["trip_fees"])
+            if d["job_kind"] == 3 and d["stops"]:
+                m["job"]["bus"] = ligne_autocar(d)
     return m
+
+
+def voyants(d):
+    """voyants du tableau de bord allumés, le plus grave d'abord. Moteur coupé, le jeu allume huile, air et batterie :
+    seul le carburant garde alors un sens."""
+    v = []
+    if d["engine_on"]:
+        if d["warn_air_emergency"]:
+            v.append("air_urgence")
+        elif d["warn_air"]:
+            v.append("air")
+        v += [k for k, c in (("eau", "warn_water"), ("huile", "warn_oil"), ("batterie", "warn_battery")) if d[c]]
+    return v + (["carburant"] if d["warn_fuel"] else [])
+
+
+def ligne_autocar(d):
+    """étapes d'une ligne d'autocar : origine, arrêts, étape en cours, voyageurs à bord et satisfaction.
+    Le jeu ne donne pas le nombre de voyageurs à bord : on l'additionne depuis les montées et descentes prévues."""
+    S, k = d["stops"], min(d["bus_stage"], len(d["stops"]) - 1)
+    reel = lambda v: v or None   # une heure réelle pas encore connue peut arriver à 0
+    arrets = [{"nom": d["bus_origin"], "prevu": S[0]["dep_plan"], "reel": reel(S[0]["dep_real"]), "monte": S[0]["entering"], "descend": None}]
+    for i, s in enumerate(S):
+        suite = S[i + 1] if i + 1 < len(S) else {}
+        arrets.append({"nom": s["dst"], "prevu": s["arr_plan"], "reel": reel(s["arr_real"]), "depart": suite.get("dep_plan"),
+                       "monte": suite.get("entering"), "descend": s["leaving"]})
+    # à quai : arrivé à l'arrêt de l'étape en cours, ou étape commencée sans que l'autocar soit reparti. Si le jeu n'a encore donné
+    # aucune heure réelle après la première étape, on ne conclut rien : un feu rouge passerait pour un quai.
+    arrive, parti = reel(S[k]["arr_real"]), reel(S[k]["dep_real"])
+    connu = k == 0 or any(reel(s["dep_real"]) or reel(s["arr_real"]) for s in S[:k])
+    quai = None
+    if abs(d["speed"]) < 1.4:
+        quai = k + 1 if arrive else k if not parti and connu else None
+    entrees = [s["entering"] for s in S[:k + 1]]
+    sorties = [s["leaving"] for s in S[:k + (1 if arrive else 0)]]
+    bord = sum(entrees) - sum(sorties) if None not in entrees + sorties else None
+    return {"arrets": arrets, "etape": k, "quai": quai, "a_bord": bord if bord is None or bord >= 0 else None, "total": d["bus_stages"],
+            "satisfaction": round(d["bus_satisfaction"] * 100) if d["bus_satisfaction"] >= 0 else None}
+
+
+class Evenements:
+    """événements du plugin v5 -> annonces de quelques secondes, et bilan de fin de mission gardé jusqu'à ce que le joueur roule."""
+    NOMS = {1: "livraison", 2: "annulation", 3: "amende", 4: "peage", 5: "ferry", 6: "train"}
+    ANNONCE_S = 8.0
+    ROULE = 1.4   # m/s (5 km/h)
+
+    def __init__(self):
+        self.vu, self.annonces, self.bilan = None, [], None
+
+    def ajoute(self, m, d, t):
+        if d is None or "events" not in d:
+            return
+        n, roule = d["event_count"], abs(d["speed"]) > self.ROULE
+        if self.vu is None:      # GPS lancé en cours de jeu : ce qui s'est passé avant n'est pas une nouvelle
+            self.vu = n
+        elif n < self.vu:        # jeu relancé : le compteur du plugin est reparti de zéro
+            self.vu, self.annonces, self.bilan = 0, [], None
+        if self.bilan and roule:
+            self.bilan = None
+        for e in d["events"]:
+            if e["num"] <= self.vu:
+                continue
+            v = {k: e[k] for k in ("num", "job_kind", "amount", "xp", "text", "from", "to", "fines", "fees", "duration")}
+            v.update(genre=self.NOMS.get(e["kind"], ""),
+                     damage=round(e["damage"] * 100) if e["damage"] >= 0 else None,
+                     satisfaction=round(e["satisfaction"] * 100) if e["satisfaction"] >= 0 else None,
+                     km=round(e["distance"]) if e["distance"] >= 0 else None,
+                     avance=e["limit"] - e["game_time"] if e["limit"] else None)
+            if e["kind"] in (1, 2) and not roule:
+                self.bilan = v
+            else:                # mission finie ou annulée en roulant : une pastille, jamais un écran plein devant la route
+                self.annonces.append((t + self.ANNONCE_S, v))
+        self.vu = n
+        self.annonces = [a for a in self.annonces if a[0] > t]
+        m["annonces"] = [a[1] for a in self.annonces][-3:]
+        m["bilan"] = self.bilan
 
 
 class Replay:
@@ -443,7 +534,12 @@ def demo_bord(t):
     """champs du plugin v2 pour les démos (pause, carburant, usure)."""
     return {"rest_stop": 380 - int(t) % 380, "mandatory_break": 0x7FFFFFFF, "fuel": 412.0, "fuel_range": 905.0, "fuel_capacity": 700.0,
             "wear_engine": 0.02, "wear_transmission": 0.01, "wear_cabin": 0.04, "wear_chassis": 0.03, "wear_wheels": 0.06,
-            "trailer_connected": 1, "trailer_wear_chassis": 0.08, "trailer_wear_body": 0.12, "trailer_wear_wheels": 0.02, "cargo_damage": 0.015}
+            "trailer_connected": 1, "trailer_wear_chassis": 0.08, "trailer_wear_body": 0.12, "trailer_wear_wheels": 0.02, "cargo_damage": 0.015,
+            # plugin v5
+            "cruise": 22.2, "consumption": 0.314, "odometer": 128450.0, "mp_offset": 0, "engine_on": 1, "warn_fuel": 0, "warn_air": 0,
+            "warn_air_emergency": 0, "warn_oil": 0, "warn_water": 0, "warn_battery": 0, "job_kind": 1, "dst_city_id": "", "dst_company_id": "",
+            "src_city_id": "", "src_company_id": "", "job_market": "freight_market", "special": 0, "cargo_loaded": 1, "loaded_time": 0,
+            "unit_count": 20, "unit_mass": 900.0, "trip_fines": 0, "trip_fees": 54, "stops": [], "events": [], "event_count": 0}
 
 
 class Demo:
@@ -671,6 +767,7 @@ def _page(name, minimap=False):
 
 def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=None):
     """pairing : appareils autorisés (pairing.Pairing) ; hooks : lanceur (fenêtre, zone de notification, mise à jour), facultatif."""
+    evenements = Evenements()
     tampon = rapport.Tampon()   # dernières minutes de guidage, en mémoire : jointes au rapport de bug
     import pairing as P
     pages = {"gps": _page("gps.html", True), "pair": _page("pair.html"), "pc": _page("pc.html")}
@@ -838,7 +935,10 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
             if path in ("/", "/index.html"):
                 return self._html("gps")
             if path == "/state":
-                m = to_view(source.read())
+                d = source.read()
+                m = to_view(d)
+                with lock:
+                    evenements.ajoute(m, d, time.time())
                 m["affichage"] = affichage.d
                 if router and m.get("ok"):
                     m["game"], m["carte"] = router.game, getattr(router, "faite", 0)

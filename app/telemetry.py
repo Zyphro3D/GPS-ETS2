@@ -26,11 +26,49 @@ FMT4 = FMT3 + "I64s64sII32s64s64sI"
 SIZE4 = struct.calcsize(FMT4)
 FIELDS4 = FIELDS3 + ("job_kind dst_city_id dst_company_id bus_stages bus_stage bus_stop_type bus_stop_id bus_stop_name "
                      "bus_arrival").split()
-LAYOUT = {1: (FMT, FIELDS), 2: (FMT2, FIELDS2), 3: (FMT3, FIELDS3), 4: (FMT4, FIELDS4)}
+# version 5 (23/12/2026) : détail de la mission, voyants, étapes de la ligne d'autocar et derniers événements
+STOPS, STOP_FMT = 16, "40s6I"
+STOP_FIELDS = "dst dep_plan dep_real arr_plan arr_real entering leaving".split()
+EVENTS, EVENT_FMT = 8, "4Iqi3fIIqq48s48s48s"
+EVENT_FIELDS = ("num kind job_kind game_time amount xp damage distance satisfaction duration limit fines fees "
+                "text from to").split()
+FMT5 = FMT4 + "32s4If64s64sqq3f7Iif40sI" + STOP_FMT * STOPS + "I" + EVENT_FMT * EVENTS
+SIZE5 = struct.calcsize(FMT5)
+FIELDS5 = (FIELDS4 + ("job_market special cargo_loaded loaded_time unit_count unit_mass src_city_id src_company_id "
+                      "trip_fines trip_fees cruise consumption odometer warn_fuel warn_air warn_air_emergency warn_oil "
+                      "warn_water warn_battery engine_on mp_offset bus_satisfaction bus_origin stop_count").split()
+           + [f"stop{i}_{f}" for i in range(STOPS) for f in STOP_FIELDS] + ["event_count"]
+           + [f"event{i}_{f}" for i in range(EVENTS) for f in EVENT_FIELDS])
+LAYOUT = {1: (FMT, FIELDS), 2: (FMT2, FIELDS2), 3: (FMT3, FIELDS3), 4: (FMT4, FIELDS4), 5: (FMT5, FIELDS5)}
 TEXTS = ("src_city", "src_company", "dst_city", "dst_company", "cargo",
-         "dst_city_id", "dst_company_id", "bus_stop_type", "bus_stop_id", "bus_stop_name")
+         "dst_city_id", "dst_company_id", "bus_stop_type", "bus_stop_id", "bus_stop_name", "job_market", "src_city_id", "src_company_id", "bus_origin")
+NO_U32 = 0xFFFFFFFF   # entier que le jeu n'a pas donné
 NO_VALUE = 0x7FFFFFFF
 MAGIC = 0x3150475A
+
+
+def texte(b):
+    return b.split(b"\0", 1)[0].decode("utf-8", "ignore")   # un nom long peut être coupé au milieu d'une lettre accentuée
+
+
+def decode(ver, raw):
+    """octets de la mémoire partagée (version du plugin connue) -> état."""
+    fmt, fields = LAYOUT[ver]
+    d = dict(zip(fields, struct.unpack(fmt, raw)))
+    for k in TEXTS:
+        if k in d:
+            d[k] = texte(d[k])
+    # Vu en jeu (11/12) : le jeu envoie une valeur négative (-1 m/s) quand la limite est inconnue
+    d["speed_limit"] = max(d["speed_limit"], 0.0)
+    if ver >= 5:
+        def ligne(prefixe, noms):
+            o = {f: d.pop(prefixe + f) for f in noms}
+            return {f: texte(v) if isinstance(v, bytes) else None if v == NO_U32 else v for f, v in o.items()}
+        stops = [ligne(f"stop{i}_", STOP_FIELDS) for i in range(STOPS)]
+        d["stops"] = stops[:min(d["stop_count"], STOPS)]
+        events = [ligne(f"event{i}_", EVENT_FIELDS) for i in range(EVENTS)]
+        d["events"] = sorted((e for e in events if e["num"]), key=lambda e: e["num"])   # du plus ancien au plus récent
+    return d
 
 
 class Telemetry:
@@ -65,16 +103,9 @@ class Telemetry:
                 return None
         for _ in range(20):
             s1 = struct.unpack_from("<I", self.mm, 8)[0]
-            fmt, fields = LAYOUT[self.ver]
-            raw = self.mm[:struct.calcsize(fmt)]
+            raw = self.mm[:struct.calcsize(LAYOUT[self.ver][0])]
             if s1 % 2 == 0 and struct.unpack_from("<I", self.mm, 8)[0] == s1:
-                d = dict(zip(fields, struct.unpack(fmt, raw)))
-                for k in TEXTS:
-                    if k in d:
-                        d[k] = d[k].split(b"\0", 1)[0].decode("utf-8", "replace")
-                # Vu en jeu (11/12) : le jeu envoie une valeur négative (-1 m/s) quand la limite est inconnue
-                d["speed_limit"] = max(d["speed_limit"], 0.0)
-                return d
+                return decode(self.ver, raw)
             time.sleep(0.001)
         return None
 

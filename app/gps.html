@@ -69,6 +69,40 @@ body.big #ahead{display:none}
 #side #ahead .d{color:#9fb0c3;text-shadow:none}
 }
 @media not all and (orientation:landscape) and (min-width:700px){#ahead .n{display:none}}
+/* ---- plugin v5 : fil de mission, plan de ligne, pastilles, bilan ---- */
+#job.v5{display:block}
+#job.v5 .v{color:#3ddc84}#job.v5 .o{color:#ffb74d}#job.v5 .r{color:#ff6b6b}#job.v5 .mu{color:#9fb0c3}
+.ic{width:1.35em;height:1.35em;flex:none;display:block}
+.fil{display:flex;flex-direction:column}
+.fil .s{display:grid;grid-template-columns:1.3em minmax(0,1fr) auto;gap:0 .6em;padding-bottom:.55em;position:relative}
+.fil .s:last-child{padding-bottom:0}
+.fil .s:before{content:"";width:.95em;height:.95em;box-sizing:border-box;border-radius:50%;border:3px solid #7d90a4;background:#0d141c;margin-top:.15em;z-index:1}
+.fil .s:not(:last-child):after{content:"";position:absolute;left:.4em;top:.8em;bottom:-.3em;width:3px;background:#3a4856}
+.fil .fait:before{background:#3ddc84;border-color:#3ddc84}.fil .s.fait:after{background:#3ddc84}.fil .ici:before{background:#33b1ff;border-color:#fff}
+.fil .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fil .h{text-align:right;white-space:nowrap}
+.fil .d b,.tag{white-space:nowrap}
+.fil .d{grid-column:2/4;font-size:.9em;color:#9fb0c3}
+.jauge{height:.55em;border-radius:1em;background:#2b3a48;overflow:hidden;margin:.3em 0}.jauge i{display:block;height:100%;background:#33b1ff}
+.tags{display:flex;flex-wrap:wrap;gap:.3em .4em;margin-top:.45em}.tag{padding:.1em .55em;border-radius:.35em;background:#24313e;font-size:.86em;font-weight:600}
+.tag.sp{background:#6b4300;color:#ffe0ae}.tag.cv{white-space:normal;background:#48307a;color:#e8dcff}
+.entete{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1em 1em;margin-bottom:.5em}
+.voy{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:.35em 1em;margin-top:.55em;padding-top:.5em;border-top:1px solid #26323f}
+.voy span{display:flex;align-items:center;gap:.4em}
+#past{position:absolute;left:4%;top:calc(3% + 7rem);z-index:5;display:flex;flex-direction:column;gap:.5em;align-items:flex-start;max-width:66%;pointer-events:none;font:700 calc(clamp(15px,2.4vw,21px)*var(--tz,1))/1.15 Rajdhani,system-ui,sans-serif}
+#past.radar{margin-top:3.6rem}
+#past div{display:flex;align-items:center;gap:.5em;border-radius:2em;padding:.35em .9em .35em .5em;background:rgba(13,20,28,.94);border:2px solid}
+#past .am{border-color:#ffb74d;color:#ffd598}#past .ro{border-color:#ff5c5c;color:#ffb3b3}#past .bl{border-color:#5bbcff;color:#cdeaff}#past .ve{border-color:#3ddc84;color:#c6ffdc}
+#bilan{position:fixed;inset:0;z-index:10;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;gap:.8em;overflow:auto;background:#0d141c;padding:max(1.4em,env(safe-area-inset-top)) max(1.4em,env(safe-area-inset-right)) max(1.4em,env(safe-area-inset-bottom)) max(1.4em,env(safe-area-inset-left));font-size:calc(clamp(15px,min(4.4vw,2.6vh),26px)*var(--tz,1));line-height:1.2}
+#bilan[hidden]{display:none}#bilan .v{color:#3ddc84}#bilan .r{color:#ff6b6b}#bilan .mu{color:#9fb0c3}
+#bilan .tete{display:flex;align-items:center;gap:.8em}#bilan .tete .ic{width:2.2em;height:2.2em}#bilan .tete b{display:block;font-size:1.3em}
+#bilan .gain{font-size:3.2em;font-weight:800;line-height:1.05;white-space:nowrap}
+#bilan .g4{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7em}
+#bilan .c{background:#17212c;border-radius:.6em;padding:.6em .8em;display:flex;flex-direction:column;justify-content:center}#bilan .c b{font-size:1.65em;line-height:1.1;white-space:nowrap}
+#bilan .net{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2em 1.4em}
+@media (orientation:landscape){#bilan .g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (orientation:landscape) and (min-width:700px){.fil .n{white-space:normal}.voy{grid-template-columns:auto;justify-content:start}.voy .ab{order:1}}
+@media (max-height:500px){#past{top:calc(3% + 5.9rem);gap:.3em;font-size:calc(17px*var(--tz,1))}#past.radar{margin-top:4.2rem}#past div:nth-child(n+5){display:none}#bilan{font-size:calc(clamp(13px,4vh,18px)*var(--tz,1));gap:.4em}#bilan .gain{font-size:2.3em}#bilan .c b{font-size:1.6em}
+.v5+#bord .ordi{display:none}.v5 .fil .s{padding-bottom:.3em}#job.v5{padding:.4rem .8rem;line-height:1.12}.voy{margin-top:.35em;padding-top:.3em;gap:.15em}}
 #ns{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 #pause{position:absolute;top:1rem;right:1rem;padding:.3rem .8rem;border-radius:1rem;background:#26323f;color:#c9d1db;font-weight:600;display:none}
 </style>
@@ -78,11 +112,13 @@ body.big #ahead{display:none}
   <div id="side"><div id="job" hidden></div>
   <div id="bord" hidden aria-label="Ordinateur de bord"></div></div>
   <div id="box"><canvas id="cv"></canvas><div id="msg">Connexion…</div><div id="pause">Pause</div><div id="radar" role="status"></div><div id="road" aria-label="Route actuelle"></div><div id="ahead" aria-label="Lieux à venir sur l’itinéraire"></div>
+    <div id="past" role="status"></div>
     <canvas id="big" aria-label="Grande carte : glisser pour déplacer, pincer ou molette pour zoomer"></canvas>
     <button id="bfollow" class="mapbtn" type="button">Recentrer</button>
     <button id="bzin" class="mapbtn" type="button" aria-label="Agrandir la carte">+</button>
     <button id="bzout" class="mapbtn" type="button" aria-label="Réduire la carte">−</button>
     <div id="wake" role="status">Touche l’écran pour le garder allumé</div></div>
+<div id="bilan" role="status" hidden></div>
 <video id="ns" muted playsinline aria-hidden="true"></video>
 </div>
 <script>window.ZC_GPS='/gps';</script>
@@ -95,9 +131,79 @@ body.big #ahead{display:none}
 <script>
 var cv=document.getElementById('cv'),job=document.getElementById('job'),msg=document.getElementById('msg'),pause=document.getElementById('pause'),M=null,GAME=null,lastJob='',NET=null,netAt=null,netBusy=0;
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function money(v){return v.toLocaleString('fr-FR')+' €'}
+function money(v){return v.toLocaleString('fr-FR')+(DEV==='ats'?' $':' €')}
+var DEV='';
 function gameClock(m){var d=Math.floor(m/1440)%7,h=Math.floor(m/60)%24,mi=m%60;return ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'][d]+' '+('0'+h).slice(-2)+':'+('0'+mi).slice(-2)}
+/* ---- plugin v5 ---- */
+var P5={fuel:'M4 21V4h9v17M3 21h11M6 8h5M13 11h3v6a2 2 0 0 0 4 0V9l-3-3',brake:'M12 6a6 6 0 1 0 .01 0M12 9v4M12 15.500v.1M4 6a10 10 0 0 0 0 12M20 6a10 10 0 0 1 0 12',
+ cam:'M3 8h4l2-3h6l2 3h4v11H3zM12 10a3 3 0 1 0 .01 0',ferry:'M4 14h16l-2 5H6zM7 14V9h10v5M12 9V5M3 21c2 0 2-1 4-1s2 1 5 1 3-1 5-1 2 1 4 1',train:'M6 4h12v12H6zM6 10h12M9 13v.1M15 13v.1M8 16l-3 4M16 16l3 4',
+ coin:'M12 4a8 8 0 1 0 .01 0M15 9a4 4 0 1 0 0 6M7.500 11h5M7.500 13h5',bus:'M4 5h16v12H4zM4 11h16M8 17v3M16 17v3',face:'M12 3a9 9 0 1 0 .01 0M8 14a5 5 0 0 0 8 0M9 9.500v.1M15 9.500v.1',gens:'M9 4a3 3 0 1 0 .01 0M3 20v-2a6 6 0 0 1 12 0v2M16 4.500a3 3 0 0 1 0 5.500M18 13a6 6 0 0 1 3 5v2',
+ cc:'M5 18a9 9 0 1 1 14 0M12 14l4-5',conso:'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z',odo:'M3 7h18v10H3zM9 7v10M15 7v10',oil:'M3 10h4l2 7h8l4-7-5 2h-4V9M10 9h4',temp:'M12 4v10M12 14a3 3 0 1 0 .01 0M12 6h3M12 9h3',bat:'M3 8h18v11H3zM6 8V5M18 8V5M6 13h4M16 11v4M14 13h4',ok:'M4 13l5 5L20 6',no:'M6 6l12 12M18 6L6 18'};
+function ic(k){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+P5[k]+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+function hm5(m){m=Math.abs(m);return m<60?m+' min':hm(m)}
+function heure(m){return gameClock(m).slice(4)}
+function lieu(a,b){return esc(a||b)+(a&&b?' · '+esc(b):'')}
+/* une étape du fil : nom, valeur à droite, détail dessous ; c : fait, ici ou rien */
+function etape(n,h,d,c){return '<div class="s '+(c||'')+'"><div class="n">'+n+'</div><div class="h">'+(h||'')+'</div>'+(d?'<div class="d">'+d+'</div>':'')+'</div>'}
+var MARCHE={cargo_market:'Marché de la cargaison',quick_job:'Mission rapide',freight_market:'Marché du fret',external_contracts:'Contrat World of Trucks',external_market:'Marché externe'};
+function filMission(S,J,rm,arr){var av=J.loaded===false&&J.src_company,lim=J.delivery_time,tard=lim-S.game_time,h='',det=[];
+ if(lim){if(av||arr==null)det.push('Limite '+gameClock(lim)+(tard<0?' · <b class="r">en retard de '+hm5(tard)+'</b>':' · encore '+hm5(tard)));
+  else det.push(arr>lim?'Limite '+gameClock(lim)+' · <b class="r">retard '+hm5(arr-lim)+'</b>':'Limite '+gameClock(lim)+' · marge <b class="v">'+hm5(lim-arr)+'</b>')}
+ det.push(money(J.income));
+ if(av)h=etape('<b>'+lieu(J.src_company,J.src_city)+'</b>',rm?'<b class="v">'+gkm(rm)+'</b>':'','À charger'+(arr!=null?' · arrivée '+heure(arr):''),'ici');
+ else{var fr=[];if(J.fees)fr.push('Frais '+money(J.fees));if(J.fines)fr.push('Amendes <b class="r">'+money(J.fines)+'</b>');
+  var pc=rm&&J.planned_km?Math.max(0,Math.min(100,Math.round(100-rm/J.planned_km/10))):null;
+  h=etape('<b>'+lieu(J.src_company,J.src_city)+'</b>',J.loaded_time?'chargé '+heure(J.loaded_time):'','','fait')+
+   etape('<b>En route</b>',rm?'<b class="v">'+gkm(rm)+'</b>':'',(pc!=null?'<div class="jauge" role="img" aria-label="Trajet fait à '+pc+' %"><i style="width:'+pc+'%"></i></div>':'')+fr.join(' · '),'ici')}
+ h+=etape('<b>'+lieu(J.dst_company,J.dst_city)+'</b>',av?J.planned_km+' km':arr!=null?'<b class="'+(lim&&arr>lim?'r':'v')+'">'+heure(arr)+'</b>':'',det.join(' · '));
+ var t=[];if(S.mp_time!=null)t.push('<span class="tag cv">Convoi · heure du serveur '+heure(S.mp_time)+'</span>');
+ t.push('<span class="tag">'+esc(J.cargo)+(J.cargo_mass?' · '+Math.round(J.cargo_mass/1000)+' t':'')+'</span>');
+ if(MARCHE[J.market])t.push('<span class="tag">'+MARCHE[J.market]+'</span>');if(J.special)t.push('<span class="tag sp">Transport spécial</span>');
+ if(J.unit_count>1&&J.unit_mass>0)t.push('<span class="tag">'+J.unit_count+' × '+Math.round(J.unit_mass).toLocaleString('fr-FR')+' kg</span>');
+ return '<div class="fil">'+h+'</div><div class="tags">'+t.join('')+'</div>'}
+function mouv(a){var x=[];if(a.descend)x.push(a.descend+' desc.');if(a.monte)x.push(a.monte+' mont.');return x.join(' · ')}
+function planLigne(S,J,rm,arr){var B=J.bus,A=B.arrets,q=B.quai,ici=q!=null?q:B.etape+1,n=A.length-1,a=A[ici],ec='',h='';
+ if(q!=null){var dep=q===0?a.prevu:a.depart;if(dep&&q<n){var r=dep-S.game_time;ec=r>=0?'<b class="v">Départ dans '+hm5(r)+'</b>':'<b class="o">Départ en retard de '+hm5(r)+'</b>'}}
+ else if(arr!=null&&a.prevu){var e=arr-a.prevu;ec=e>0?'<b class="o">'+hm5(e)+' de retard</b>':e<0?'<b class="v">'+hm5(e)+' d’avance</b>':'<b class="v">À l’heure</b>'}
+ /* une longue ligne ne tient pas : l'arrêt d'avant (si l'écran est haut), celui en cours, le suivant et le terminus */
+ var vus=A.map(function(_,i){return i}).filter(function(i){return n<4&&innerHeight>500||i===ici||i===ici+1||i===n||i===ici-1&&innerHeight>700}),avant=-1;
+ vus.forEach(function(i){var s=A[i],t=s.reel||s.prevu,saut=i-avant-1;avant=i;
+  if(saut>0)h+=etape('<span class="mu">'+saut+(saut>1?' arrêts':' arrêt')+'</span>','','',i<=ici?'fait':'');
+  if(i===ici&&q!=null)h+=etape('<b>'+esc(s.nom)+', à quai</b>',(i===0?s.prevu:s.depart)?'<b class="v">'+heure(i===0?s.prevu:s.depart)+'</b>':'',mouv(s),'ici');
+  else if(i===ici)h+=etape('<b>'+esc(s.nom)+'</b>'+(rm?' <span class="mu">'+gkm(rm)+'</span>':''),arr!=null?'<b class="'+(s.prevu&&arr>s.prevu?'o':'v')+'">'+heure(arr)+'</b>':'',[s.prevu?'prévu '+heure(s.prevu):'',mouv(s)].filter(Boolean).join(' · '),'ici');
+  else h+=etape('<b>'+esc(s.nom)+'</b>',t?heure(t):'',innerHeight>500?mouv(s):'',i<ici?'fait':'')});
+ var v=[],b=S.bord;if(B.satisfaction!=null)v.push('<span>'+ic('face')+'Satisfaction <b class="'+(B.satisfaction>=80?'v':B.satisfaction>=50?'o':'r')+'">'+B.satisfaction+' %</b></span>');
+ if(B.a_bord!=null)v.push('<span class="ab">'+ic('gens')+'<b>'+B.a_bord+'</b> à bord</span>');
+ if(b&&b.truck!=null&&!HIDE.bord)v.push('<span>'+ic('bus')+'Dégâts <b style="color:'+dmgCol(b.truck)+'">'+b.truck+' %</b></span>');
+ return '<div class="entete"><b>'+esc(A[0].nom)+' → '+esc(A[n].nom)+'</b>'+ec+'</div><div class="fil">'+h+'</div>'+(v.length?'<div class="voy">'+v.join('')+'</div>':'')+(S.mp_time!=null?'<div class="tags"><span class="tag cv">Convoi · heure du serveur '+heure(S.mp_time)+'</span></div>':'')}
+var VOY={air_urgence:['ro','brake','Air trop bas : arrête-toi'],air:['am','brake','Pression d’air basse'],eau:['ro','temp','Moteur trop chaud'],huile:['ro','oil','Pression d’huile basse'],batterie:['am','bat','Batterie faible'],carburant:['am','fuel','Carburant bas']},
+ AMENDE={crash:'accident',avoid_sleeping:'repos non pris',wrong_way:'contresens',speeding_camera:'radar',no_lights:'feux éteints',red_signal:'feu rouge',speeding:'excès de vitesse',avoid_weighing:'pesée évitée',illegal_trailer:'remorque interdite',avoid_inspection:'contrôle évité',illegal_border_crossing:'frontière',hard_shoulder_violation:'bande d’arrêt d’urgence',damaged_vehicle_usage:'véhicule endommagé'};
+function pastille(e){var m=money(e.amount);
+ if(e.genre==='amende')return ['ro','cam','Amende '+m+(AMENDE[e.text]?' · '+AMENDE[e.text]:'')];
+ if(e.genre==='peage')return ['bl','coin','Péage payé '+m];
+ if(e.genre==='livraison')return ['ve','ok',(e.job_kind===3?'Ligne terminée · ':'Mission livrée · ')+m];
+ if(e.genre==='annulation')return ['ro','no','Mission annulée'+(e.amount?' · −'+money(Math.abs(e.amount)):'')];
+ return ['bl',e.genre==='train'?'train':'ferry',esc(e.from)+' → '+esc(e.to)+(e.amount?' · '+m:'')]}
+function drawPast(S){var el=document.getElementById('past');el.className=S.ok&&S.radar!=null&&!BIG?'radar':'';var L=S.ok?(S.voyants||[]).map(function(k){var v=VOY[k];
+  return k==='carburant'&&S.next_gas!=null?[v[0],v[1],v[2]+' · station à '+gkm(S.next_gas*(S.scale||19))]:v}).concat((S.annonces||[]).map(pastille)):[];
+ var h=L.map(function(x){return '<div class="'+x[0]+'">'+ic(x[1])+'<span>'+x[2]+'</span></div>'}).join('');if(h!==el.dataset.k){el.dataset.k=h;el.innerHTML=h}}
+/* fin de mission : tout l'écran, jusqu'à ce que le joueur roule (c'est le serveur qui retire le bilan) */
+function drawBilan(S){var el=document.getElementById('bilan'),e=S.ok&&S.bilan;if(!e){el.hidden=true;return}
+ var ko=e.genre==='annulation',k=e.job_kind,net=e.amount-e.fines-e.fees,c=[],ret=[];
+ if(!ko){if(e.xp)c.push(['+'+e.xp.toLocaleString('fr-FR')+' XP','expérience']);
+  if(k===3&&e.satisfaction!=null)c.push([e.satisfaction+' %','satisfaction']);else if(e.damage!=null)c.push([e.damage+' %',k===2?'dégâts véhicule':k===3?'dégâts autocar':'dégâts cargaison']);
+  if(e.km!=null)c.push([e.km.toLocaleString('fr-FR')+' km','parcourus']);if(e.duration)c.push([hm5(e.duration),'en temps de jeu'])}
+ if(e.fines)ret.push('Amendes <b class="r">−'+money(e.fines)+'</b>');if(e.fees)ret.push('Frais <b class="r">−'+money(e.fees)+'</b>');
+ var det=ko?(e.amount?'Pénalité d’annulation':'Sans pénalité'):e.avance==null?'':e.avance>=0?(k===3?'Arrivé ':'Livrée ')+hm5(e.avance)+' avant '+(k===3?'l’horaire':'la limite'):(k===3?'Arrivé ':'Livrée ')+'avec '+hm5(e.avance)+' de retard';
+ var h='<div class="tete"><span class="'+(ko?'r':'v')+'">'+ic(ko?'no':'ok')+'</span><div><b>'+(ko?(k===3?'Ligne annulée':'Mission annulée'):k===3?'Ligne terminée':k===2?'Véhicule livré':'Mission livrée')+'</b><span class="mu">'+[k===3?'':esc(e.text),e.from||e.to?esc(e.from)+' → '+esc(e.to):''].filter(Boolean).join(' · ')+'</span></div></div>'+
+  '<div><div class="gain '+(ko?'r':'v')+'">'+(ko&&e.amount?'−':'')+money(Math.abs(e.amount))+'</div><div class="mu">'+det+'</div></div>'+
+  (c.length?'<div class="g4">'+c.map(function(x){return '<div class="c"><b>'+x[0]+'</b><span class="mu">'+x[1]+'</span></div>'}).join('')+'</div>':'')+
+  (ret.length&&!ko?'<div class="net"><span class="mu">'+ret.join(' · ')+'</span><span>Reste <b class="'+(net<0?'r':'v')+'">'+(net<0?'−':'')+money(Math.abs(net))+'</b></span></div>':'')+'<div class="mu">La carte revient dès que tu roules</div>';
+ if(h!==el.dataset.k){el.dataset.k=h;el.innerHTML=h}el.hidden=false}
 function drawJob(S){var J=S.job;if(!J){job.hidden=true;lastJob='';return}
+  if(J.market!==undefined){var r5=S.remaining||null,a5=S.eta_s!=null&&S.game_time!=null?S.game_time+Math.round(S.eta_s/60):null;
+    var h5=J.bus?planLigne(S,J,r5,a5):filMission(S,J,r5,a5);job.className='v5';if(h5!==lastJob){lastJob=h5;job.innerHTML=h5}job.hidden=false;return}
+  job.className='';
   /* reste et arrivée : km du jeu et horloge du jeu (eta_s est en secondes de jeu, comme l'heure limite de livraison) */
   var rm=S.remaining||null,em=S.eta_s!=null&&S.game_time!=null?Math.round(S.eta_s/60):null,arr=em!=null?S.game_time+em:null;
   var left=J.delivery_time-S.game_time,key=JSON.stringify([J,Math.floor(left/10),rm&&Math.round(rm/1000),arr]);if(key===lastJob)return;lastJob=key;
@@ -120,8 +226,8 @@ function needNet(S){if(!S.ok||netBusy)return;var c=S.car;if(netAt&&Math.hypot(c[
   fetch('/net?x='+Math.round(c[0])+'&z='+Math.round(c[1])).then(function(r){return r.ok?r.json():null}).then(function(d){if(d){NET=d;netAt=c}}).catch(function(){}).finally(function(){netBusy=0})}
 function tick(){fetch('/state',{cache:'no-store'}).then(function(r){return r.json()}).then(function(S){
   affichage(S.affichage);
-  var gk=S.game+':'+S.carte;if(S.ok&&S.game&&gk!==GAME){if(GAME){OV=DET=NET=null;netAt=detAt=null;if(BIG)loadOv()}GAME=gk}M=view(S);msg.style.display=S.ok?'none':'';msg.textContent=S.ok?'':'En attente du jeu : lance ETS2 ou ATS et monte dans le camion.';
-  pause.style.display=S.ok&&S.paused?'block':'none';var rd=document.getElementById('radar');if(S.ok&&S.radar!=null&&!BIG){rd.style.display='flex';rd.textContent='Radar · '+zcDist(Math.round(S.radar*fman(S)))}else rd.style.display='none';var ro=document.getElementById('road'),RL=S.ok&&!BIG&&!HIDE.road&&zcRoadLabel(S.road);if(RL){ro.style.display='block';ro.textContent=RL.t;ro.style.background=RL.col[0];ro.style.color=RL.col[1]}else ro.style.display='none';drawBord(S);drawAhead(S);voix(S);if(S.ok){drawJob(S);needNet(S)}else job.hidden=true}).catch(function(){M=null;msg.style.display='';msg.textContent='Serveur GPS injoignable : vérifie qu’il tourne sur le PC.'})
+  if(S.game)DEV=S.game;var gk=S.game+':'+S.carte;if(S.ok&&S.game&&gk!==GAME){if(GAME){OV=DET=NET=null;netAt=detAt=null;if(BIG)loadOv()}GAME=gk}M=view(S);msg.style.display=S.ok?'none':'';msg.textContent=S.ok?'':'En attente du jeu : lance ETS2 ou ATS et monte dans le camion.';
+  pause.style.display=S.ok&&S.paused?'block':'none';var rd=document.getElementById('radar');if(S.ok&&S.radar!=null&&!BIG){rd.style.display='flex';rd.textContent='Radar · '+zcDist(Math.round(S.radar*fman(S)))}else rd.style.display='none';var ro=document.getElementById('road'),RL=S.ok&&!BIG&&!HIDE.road&&zcRoadLabel(S.road);if(RL){ro.style.display='block';ro.textContent=RL.t;ro.style.background=RL.col[0];ro.style.color=RL.col[1]}else ro.style.display='none';drawBord(S);drawPast(S);drawBilan(S);drawAhead(S);voix(S);if(S.ok){drawJob(S);needNet(S)}else job.hidden=true}).catch(function(){M=null;msg.style.display='';msg.textContent='Serveur GPS injoignable : vérifie qu’il tourne sur le PC.'})
   .finally(function(){setTimeout(tick,200)})}
 /* ---- grande carte (zcBig) : nord en haut, glisser, pincer, molette ; suit le camion jusqu'au premier glisser ----
    loin : vue d'ensemble de toute la carte (/overview, une fois) ; près : réseau détaillé autour du centre (/net?r=) */
@@ -212,7 +318,11 @@ function drawBord(S){var el=document.getElementById('bord'),b=S&&S.ok&&S.bord;if
  if(b.rest_min!=null){var cls=b.rest_min<=60?'bad':b.rest_min<=180?'warn':'';h.push('<span class="it '+cls+'">'+svgI('parking')+'<span>'+(b.rest_min<=0?'<b>Dormir maintenant</b>':'Dormir dans <b>'+hm(b.rest_min)+'</b>')+(S.next_rest!=null?' · aire à <b>'+gkm(S.next_rest*(S.scale||19))+'</b>':'')+'</span></span>')}
  if(b.break_min!=null&&b.break_min<b.rest_min)h.push('<span class="it warn">Pause obligatoire dans <b>'+hm(b.break_min)+'</b></span>');
  if(b.fuel_pct!=null||b.range_km!=null){var fc=b.fuel_pct!=null&&b.fuel_pct<=10?'bad':b.fuel_pct!=null&&b.fuel_pct<=25?'warn':'';h.push('<span class="it '+fc+'">'+svgI('gas')+'<span><b>'+(b.fuel_pct!=null?b.fuel_pct+' %':'')+'</b>'+(b.range_km!=null?' · '+b.range_km+' km':'')+(S.next_gas!=null&&fc?' · station à <b>'+gkm(S.next_gas*(S.scale||19))+'</b>':'')+'</span></span>')}
- var dmg=[['truck','camion',b.truck],['trailer','remorque',b.trailer],['pallet','cargaison',b.cargo]].filter(function(x){return x[2]!=null});
+ var o5=[];if(b.cruise!=null)o5.push('<span class="it ordi">'+ic('cc')+'<span>Régulateur <b>'+b.cruise+'</b></span></span>');
+ if(b.conso!=null)o5.push('<span class="it ordi">'+ic('conso')+'<span><b>'+b.conso.toFixed(1).replace('.',',')+'</b> L/100</span></span>');
+ if(b.odo!=null)o5.push('<span class="it ordi">'+ic('odo')+'<span><b>'+b.odo.toLocaleString('fr-FR')+'</b> km</span></span>');
+ if(o5.length)h.push(o5.join(''));
+ var dmg=S.job&&S.job.bus?[]:[['truck','camion',b.truck],['trailer','remorque',b.trailer],['pallet','cargaison',b.cargo]].filter(function(x){return x[2]!=null});
  if(dmg.length)h.push('<span class="bars">'+dmg.map(function(x){return '<span class="dmg" role="img" aria-label="Dégâts '+x[1]+' : '+x[2]+' %">'+dmgI(x[0])+'<b style="color:'+dmgCol(x[2])+'">'+x[2]+' %</b></span>'}).join('')+'</span>');
  el.innerHTML=h.join('')}
 /* ---- écran allumé : Wake Lock en contexte sûr (ce PC), sinon petit flux vidéo muet tiré d'un canvas (HTTP sur le réseau local).
