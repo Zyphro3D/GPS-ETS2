@@ -29,7 +29,8 @@ La croix range la fenêtre près de l'horloge et le GPS continue. Pour l'arrête
 
 ## Vie privée et sécurité
 
-- Le GPS ne contacte qu'un site : GitHub, au lancement puis une fois par jour, pour lire le numéro de la dernière version. Aucune donnée du jeu ni du joueur n'est envoyée.
+- De lui-même, le GPS ne contacte qu'un site : GitHub, au lancement puis une fois par jour, pour lire le numéro de la dernière version. Il n'y envoie aucune donnée du jeu ni du joueur.
+- Rien ne part vers Zyphro sans ton clic sur **« Signaler un problème »** (page du PC). Le rapport contient alors ta description, le diagnostic (version, système, jeux, mods actifs, construction de la carte, appareils connectés), les dernières minutes de guidage (position, vitesse, livraison) et le morceau de carte autour du camion. Le GPS n'y met ni nom de compte, ni mot de passe, ni adresse de ton réseau local.
 - Les mises à jour sont signées (Ed25519). Un paquet modifié est refusé, et rien ne s'installe sans un clic.
 - Seuls les appareils autorisés sur le PC voient le GPS. Les adresses extérieures au réseau local sont refusées.
 - La liaison avec le téléphone est en HTTP, donc non chiffrée : sur un Wi-Fi partagé, quelqu'un pourrait lire la position du camion ou reprendre l'accès d'un téléphone autorisé. Utilise un réseau de confiance.
