@@ -176,6 +176,103 @@ def read_ppd(b):
     return nodes, mps, spawns
 
 
+RING_MAX = 2.0       # rapport entre le plus grand et le plus petit rayon d'un rond-point (à deux voies : 1,8 ; boucle de station ou d'échangeur : 3 et plus)
+RING_STEP = math.pi / 6
+
+
+def read_ring(b):
+    """rond-point d'un .ppd, d'après ses courbes de circulation (seules à porter le sens), None s'il n'y en a pas :
+    [(x, z, nœud dont la sortie part d'ici|-1)] dans le sens de circulation, {nœud: (rang d'arrivée sur l'anneau, points d'approche)}
+    et {nœud: points de la sortie}."""
+    ver, nn, nc = struct.unpack_from('<3i', b, 0)
+    if ver < 0x15 or nc <= 0:
+        return None
+    o = 0x2C + (4 if ver > 0x15 else 0)
+    node_off, cur_off, end = struct.unpack_from('<3i', b, o)
+    if end - cur_off != nc * 132:            # autre format de courbe : le dessin de la carte suffira
+        return None
+    beg, fin, nxt, prv = [], [], [], [[] for _ in range(nc)]
+    for i in range(nc):
+        p = cur_off + i * 132
+        x, _y, z, u, _v, w = struct.unpack_from('<6f', b, p + 0x10)
+        beg.append((x, z))
+        fin.append((u, w))
+        nxt.append([k for k in struct.unpack_from('<4i', b, p + 0x4C) if 0 <= k < nc])
+        for k in nxt[i]:
+            prv[k].append(i)
+
+    def reach(starts, links, stop=()):
+        """{courbe atteinte: courbe d'où l'on vient}, sans aller au-delà de « stop »."""
+        came, todo = dict.fromkeys(starts), list(starts)
+        for v in todo:
+            if v not in stop:
+                for k in links[v]:
+                    if k not in came:
+                        came[k] = v
+                        todo.append(k)
+        return came
+    ring = {i for i in range(nc) if i in reach(nxt[i], nxt)}      # courbes d'où l'on revient à soi-même
+    if len(ring) < 3:
+        return None
+    cx = sum(beg[i][0] for i in ring) / len(ring)
+    cz = sum(beg[i][1] for i in ring) / len(ring)
+    rays = [math.dist(beg[i], (cx, cz)) for i in ring]
+    if max(rays) > RING_MAX * min(rays):
+        return None
+    way = 1 if sum((beg[i][0] - cx) * (fin[i][1] - cz) - (beg[i][1] - cz) * (fin[i][0] - cx) for i in ring) > 0 else -1
+    r, turn = sum(rays) / len(rays), 2 * math.pi
+
+    def angle(p):                            # croissant dans le sens de circulation
+        return way * math.atan2(p[1] - cz, p[0] - cx) % turn
+    axes, gaps, legs_in, legs_out = [], {}, {}, {}
+    for i in range(nn):
+        p = node_off + i * 0x68
+        axis = angle(struct.unpack_from('<3f', b, p + 0x10)[::2])
+        axes.append((axis, i))
+        for at, links, ends, legs in ((0x28, nxt, beg, legs_in), (0x48, prv, fin, legs_out)):
+            lanes = [k for k in struct.unpack_from('<8i', b, p + at) if 0 <= k < nc]
+            if not lanes:
+                continue
+            came = reach(lanes, links, ring)
+            hits = [k for k in came if k in ring]
+            if not hits:                     # branche qui ne touche pas l'anneau
+                return None
+            # plusieurs voies : la plus proche de la branche, pour que l'entrée précède toujours la sortie suivante
+            gap = (lambda k: (angle(ends[k]) - axis) % turn) if legs is legs_in else (lambda k: (axis - angle(ends[k])) % turn)
+            k = min(hits, key=gap)
+            gaps[i, legs is legs_out] = gap(k)
+            leg, k = [], came[k]
+            while k is not None:
+                leg.append(ends[k])
+                k = came[k]
+            legs[i] = leg[:-1]               # de l'anneau vers la branche, sans le bord de la branche
+    if not legs_in or not legs_out:
+        return None
+    axes.sort()
+    marks = []                               # (angle, nœud, sortie ?), dans l'ordre : entrée d'une branche, sortie de la suivante
+    for q, (axis, i) in enumerate(axes):
+        after, j = axes[(q + 1) % len(axes)]
+        room = (after - axis) % turn or turn
+        a, z = gaps.get((i, False)), gaps.get((j, True))
+        if a is not None and z is not None and a > room - z - 0.08:   # même point pour les deux (à l'arrondi près) : l'entrée d'abord
+            mid = min(max((a + room - z) / 2, 0.04), room - 0.04)
+            a, z = mid - 0.04, room - mid - 0.04
+        if a is not None:
+            marks.append(((axis + a) % turn, i, False))
+        if z is not None:
+            marks.append(((after - z) % turn, j, True))
+    marks.sort()
+    pts, rank = [], {}
+    for q, (a, i, out) in enumerate(marks):
+        if not out:
+            rank[i] = len(pts)
+        n = max(1, math.ceil(((marks[(q + 1) % len(marks)][0] - a) % turn) / RING_STEP))
+        for k in range(n):
+            t = way * (a + ((marks[(q + 1) % len(marks)][0] - a) % turn) * k / n)
+            pts.append((cx + r * math.cos(t), cz + r * math.sin(t), i if out and not k else -1))
+    return pts, {i: (rank[i], leg[::-1]) for i, leg in legs_in.items()}, legs_out
+
+
 def fit(src, dst):
     """Transformation rigide 2D (rotation + translation) qui amène src sur dst (moindres carrés)."""
     n = len(src)
@@ -422,7 +519,7 @@ def build(game, mods=()):
         nroad += 1
         navoid += bool(it.get('avoid'))
 
-    ppd_cache, nprefab, badfit, nclique, nfixed = {}, 0, 0, 0, 0
+    ppd_cache, nprefab, badfit, nclique, nfixed, nring = {}, 0, 0, 0, 0, 0
     prefab_pois = []
     for it in items:
         if it['type'] != mapread.T_PREFAB:   # « caché » = absent de la carte du jeu, mais praticable
@@ -431,7 +528,9 @@ def build(game, mods=()):
         d = descs.get(it['model'])
         if d and d not in ppd_cache:
             try:
-                ppd_cache[d] = read_ppd(fs.read(d))
+                b = fs.read(d)
+                pp = read_ppd(b)
+                ppd_cache[d] = pp and pp + (read_ring(b),)
             except (FileNotFoundError, struct.error, ValueError):
                 ppd_cache[d] = None
         pp = ppd_cache.get(d)
@@ -444,7 +543,7 @@ def build(game, mods=()):
                     E.append((a, b, round(math.dist(V[a], V[b]), 1), -1, 4, 0))
             nclique += 1
             continue
-        pn, mps, spawns = pp
+        pn, mps, spawns, ring = pp
         n = len(pn)
         src = [(pn[(i + it['origin']) % n][0], pn[(i + it['origin']) % n][1]) for i in range(n)]
         dst = [(mnodes[u]['x'], mnodes[u]['z']) for u in nodes]
@@ -465,6 +564,25 @@ def build(game, mods=()):
         for st, x, z in spawns:  # lieux du prefab (station, atelier, concessionnaire…), placés comme ses routes
             if st in SPAWN_KINDS and not (st == 10 and company_prefab):  # places de parking des entreprises : pas des aires de repos
                 prefab_pois.append((SPAWN_KINDS[st],) + tuple(tf(x, z)))
+        if ring:                                      # rond-point : anneau à sens unique, chaque branche y entre et en sort
+            pts, legs_in, legs_out = ring
+            rv = [vertex(('r', it['uid'], j), tf(x, z)) for j, (x, z, _i) in enumerate(pts)]
+
+            def path(vs, flags):
+                for a, b in zip(vs, vs[1:]):
+                    E.append((a, b, round(math.dist(V[a], V[b]), 1), -1, 4, flags))
+
+            def leg(i, way, ps):
+                return [vertex(('r', it['uid'], way, i, q), tf(*p)) for q, p in enumerate(ps)]
+            path(rv + rv[:1], 1 | 2)
+            for i, (j, ps) in legs_in.items():
+                path([node_v(nodes[(i - it['origin']) % n])] + leg(i, 'in', ps) + [rv[j]], 1 | 32)
+            for j, (_x, _z, i) in enumerate(pts):
+                if i >= 0:
+                    path([rv[j]] + leg(i, 'out', legs_out[i]) + [node_v(nodes[(i - it['origin']) % n])], 1 | 32)
+            nring += 1
+            nprefab += 1
+            continue
         # map points : sommets ; un point de contrôle rejoint le nœud de carte correspondant
         e0 = len(E)
         idx = {}
@@ -499,7 +617,7 @@ def build(game, mods=()):
                 par[root(a)] = root(ent[0])
                 nfixed += 1
         nprefab += 1
-    print(f'routes : {nroad} (sans véhicules : {skipped}, évitées par le GPS du jeu : {navoid}), carrefours : {nprefab} (mal placés : {badfit}, reliés en direct : {nclique}, entrées raccordées : {nfixed}), '
+    print(f'routes : {nroad} (sans véhicules : {skipped}, évitées par le GPS du jeu : {navoid}), carrefours : {nprefab} (ronds-points : {nring}, mal placés : {badfit}, reliés en direct : {nclique}, entrées raccordées : {nfixed}), '
           f'graphe : {len(V)} sommets, {len(E)} tronçons ({time.time() - t0:.1f} s)')
     progress(55, 'Ferries et morceaux isolés')
 

@@ -1,5 +1,11 @@
 # Versions
 
+## Prochaine version
+
+- **Ronds-points** : le GPS annonce une seule consigne, « prends la 2e sortie », au lieu d'une suite de virages ou de rien du tout. L'itinéraire suit l'anneau dans le bon sens, y compris au Royaume-Uni, au lieu de couper par le centre.
+- Les très grands ronds-points, que la carte du jeu assemble avec plusieurs morceaux de route, gardent pour l'instant l'ancien guidage.
+- La carte se refait toute seule au premier lancement de cette version.
+
 ## 0.8.0
 
 - **Ferme le jeu avant d'installer cette version** : le plugin du jeu change, et le GPS ne peut pas le remplacer pendant que le jeu tourne. Tant que l'ancien plugin est en place, l'ancien affichage reste.

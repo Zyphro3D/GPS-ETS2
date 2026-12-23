@@ -3,7 +3,8 @@
 Moteur repris de ZCoach (12/12/2026). Données : carte construite par build_map.py, repère x, z du jeu, en mètres.
   nodes [x, z, …], names [], edges [a, b, longueur, nom|-1, classe, flags, …] ;
   flags 1 = sens unique a→b, 2 = rond-point, 4 = hors des routes du trafic du jeu (évité : coût × 4),
-  16 = évité par le GPS du jeu (« GPS avoid » de l'éditeur de carte) : pris seulement si c'est la seule issue.
+  16 = évité par le GPS du jeu (« GPS avoid » de l'éditeur de carte) : pris seulement si c'est la seule issue,
+  32 = voie qui relie une branche à l'anneau d'un rond-point : aucun virage n'y est annoncé.
 Gauche et droite dans le repère du jeu (mesuré sur PC, voir rpclient.guide) : un virage à droite donne
 un produit vectoriel ux·vz − uz·vx positif entre la direction d'arrivée u et celle de sortie v.
 Noms de rues : © les contributeurs d'OpenStreetMap (ODbL), mention affichée avec les noms.
@@ -265,6 +266,9 @@ class Graph:
             kind = maneuver(ang)
             branches = len({x for x, _k, _c in self.out[v]} | {a for a, _k, _c in self._into(v)})
             name_in, name_out = self.name(kin), self.name(kout)
+            if (self.edges[kin][5] | self.edges[kout][5]) & 32:   # voie d'accès d'un rond-point : pas un choix
+                i += 1
+                continue
             if kind != 'straight' and (branches > 2 or abs(ang) >= 60):
                 out.append(dict(at=cum[i + 1], kind=kind, angle=ang, name=name_out, exit=None))
             elif kind == 'straight' and branches > 2 and name_out and _road(name_out) != _road(name_in):
