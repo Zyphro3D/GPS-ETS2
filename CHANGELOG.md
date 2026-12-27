@@ -2,6 +2,11 @@
 
 ## Prochaine version
 
+- **Interface en anglais** : la page du PC, le téléphone, la voix et la fenêtre du GPS existent maintenant en français et en anglais. Le GPS suit la langue du navigateur de chaque appareil ; un choix « Langue » sur la page du PC permet de la fixer.
+- EN : **English interface**: the PC page, the phone, the voice and the GPS window are now available in French and in English. The GPS follows the browser language of each device; a “Language” choice on the PC page lets you set it.
+- EN : **Roundabouts**: the GPS gives a single instruction, “take exit 2”, instead of a string of turns or nothing at all. The route follows the ring in the right direction, including in the United Kingdom, instead of cutting through the centre.
+- EN : Very large roundabouts, which the game map builds from several pieces of road, keep the old guidance for now.
+- EN : The map is rebuilt by itself the first time this version starts.
 - **Ronds-points** : le GPS annonce une seule consigne, « prends la 2e sortie », au lieu d'une suite de virages ou de rien du tout. L'itinéraire suit l'anneau dans le bon sens, y compris au Royaume-Uni, au lieu de couper par le centre.
 - Les très grands ronds-points, que la carte du jeu assemble avec plusieurs morceaux de route, gardent pour l'instant l'ancien guidage.
 - La carte se refait toute seule au premier lancement de cette version.

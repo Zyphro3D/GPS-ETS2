@@ -22,6 +22,7 @@ import urllib.request
 import zipfile
 
 import ed25519
+import langue
 from version import CLE_MAJ, VERSION
 
 DEPOT = "https://github.com/Zyphro3D/GPS-ETS2/releases"
@@ -112,7 +113,7 @@ class Updater:
         self.root, self.maj, self.installable = root, os.path.join(root, "maj"), installable
         self.sortir, self.base = sortir, base
         self.lock, self.travail = threading.Lock(), threading.Lock()
-        self.m, self.texte, self.phase = None, "", "repos"
+        self.m, self.texte, self.phase = None, ("", ()), "repos"
         self.ratee = self._ratee()
 
     def _ratee(self):
@@ -123,17 +124,20 @@ class Updater:
         except (OSError, AttributeError):
             return None
 
-    def _dire(self, phase, texte):
+    def _dire(self, phase, texte, *valeurs):
+        """texte : clé de langue.EN, {} pour les valeurs ; traduit à la lecture, chaque appareil ayant sa langue."""
         with self.lock:
-            self.phase, self.texte = phase, texte
+            self.phase, self.texte = phase, (texte, valeurs)
 
-    def etat(self):
+    def etat(self, lang="fr"):
         """pour la page du PC."""
         with self.lock:
             dispo = self.m is not None and self.phase in ("dispo", "erreur")
-            return {"texte": self.texte, "phase": self.phase, "prete": dispo and self.installable,
+            texte, valeurs = self.texte
+            notes = self.m and (lang == "en" and self.m.get("notes_en") or self.m.get("notes"))
+            return {"texte": langue.tr(lang, texte).format(*valeurs), "phase": self.phase, "prete": dispo and self.installable,
                     "version": self.m["version"] if self.m else None,
-                    "notes": [str(n)[:300] for n in (self.m.get("notes") or [])[:20]] if self.m else []}
+                    "notes": [str(n)[:300] for n in (notes or [])[:20]]}
 
     def chercher(self):
         """lit la dernière version publiée ; jamais d'exception : sans internet, le GPS marche pareil."""
@@ -149,10 +153,10 @@ class Updater:
                 self._dire("a_jour", "Le GPS est à jour.")
             else:
                 self.m = m
-                self._dire("dispo", f"Version {m['version']} disponible." + (
-                    " Elle n'a pas démarré la dernière fois : l'ancienne version a été remise." if m["version"] == self.ratee else ""))
+                self._dire("dispo", "Version {} disponible. Elle n'a pas démarré la dernière fois : l'ancienne version a été remise."
+                           if m["version"] == self.ratee else "Version {} disponible.", m["version"])
         except urllib.error.HTTPError as e:
-            self._dire("erreur", "Aucune version publiée pour l'instant." if e.code == 404 else f"GitHub a répondu par l'erreur {e.code}.")
+            self._dire("erreur", "Aucune version publiée pour l'instant." if e.code == 404 else "GitHub a répondu par l'erreur {}.", e.code)
         except OSError as e:
             print(f"mise à jour : GitHub injoignable ({e})", flush=True)
             self._dire("erreur", "Impossible de joindre GitHub. Le GPS fonctionne normalement.")
@@ -174,7 +178,7 @@ class Updater:
             taille = int(z["taille"])
             self._dire("telecharge", "Téléchargement…")
             data = telecharger(f"{self.base}/download/v{m['version']}/{z['nom']}", taille,
-                               lambda n: self._dire("telecharge", f"Téléchargement : {100 * n // taille} %"))
+                               lambda n: self._dire("telecharge", "Téléchargement : {} %", 100 * n // taille))
             if len(data) != taille or hashlib.sha256(data).hexdigest() != z["sha256"]:
                 raise ValueError("empreinte du paquet incorrecte")
             self._dire("telecharge", "Installation, le GPS va redémarrer…")

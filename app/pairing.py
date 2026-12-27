@@ -19,6 +19,8 @@ import socket
 import threading
 import time
 
+import langue
+
 INVITE_TTL = 600.0  # durée de vie d'une invitation (QR + code)
 INVITE_RENEW = 120.0  # la page du PC en redemande une quand il reste moins que ça
 REQ_TTL = 120.0  # une demande non tranchée expire
@@ -69,7 +71,7 @@ def host_ok(host):
     return h in ("localhost", socket.gethostname().lower()) or bool(re.fullmatch(r"[a-z0-9-]{1,63}\.local", h))
 
 
-def device_name(ua):
+def device_name(ua, lang="fr"):
     """nom lisible d'un appareil d'après son navigateur (le joueur peut le renommer)."""
     ua = ua or ""
     for pat, name in ((r"iPad", "iPad"), (r"iPhone", "iPhone"), (r"Android.*Mobile", "Téléphone Android"), (r"Android", "Tablette Android"),
@@ -79,6 +81,7 @@ def device_name(ua):
             break
     else:
         base = "Appareil"
+    base = langue.tr(lang, base)
     for pat, br in ((r"Edg/", "Edge"), (r"Firefox/|FxiOS", "Firefox"), (r"SamsungBrowser", "Samsung Internet"), (r"Chrome/|CriOS", "Chrome"), (r"Safari/", "Safari")):
         if re.search(pat, ua):
             return f"{base} · {br}"
@@ -150,7 +153,7 @@ class Pairing:
             return int(FAIL_WINDOW - (t - lst[0])) + 1
         return 0
 
-    def start(self, ip, ua, token=None, code=None):
+    def start(self, ip, ua, token=None, code=None, lang="fr"):
         """le téléphone présente le jeton du QR ou le code tapé. Renvoie (statut HTTP, réponse)."""
         notify = False
         with self.lock:
@@ -175,7 +178,7 @@ class Pairing:
             if sum(1 for v in self.pending.values() if v["state"] == "attente") >= MAX_PENDING:
                 return 429, {"erreur": "trop de demandes en attente sur le PC", "attendre": int(REQ_TTL)}
             rid, sec = secrets.token_urlsafe(9), secrets.token_urlsafe(24)
-            self.pending[rid] = {"secret": _h(sec), "confirm": _six(), "name": device_name(ua), "ip": ip, "exp": t + REQ_TTL, "state": "attente", "cookie": None}
+            self.pending[rid] = {"secret": _h(sec), "confirm": _six(), "name": device_name(ua, lang), "ip": ip, "exp": t + REQ_TTL, "state": "attente", "cookie": None}
             confirm = self.pending[rid]["confirm"]
             notify = True
         if notify and self.on_request:

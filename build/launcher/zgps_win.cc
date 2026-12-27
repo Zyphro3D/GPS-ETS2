@@ -73,15 +73,31 @@ static std::string html_esc(const std::string &s) {
   return o;
 }
 
+// Interface en anglais ? Le choix fait sur la page du PC (donnees\affichage.json), sinon la langue de Windows.
+static bool anglais() {
+  std::string s;
+  HANDLE f = CreateFileW((g_dir + L"\\donnees\\affichage.json").c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (f != INVALID_HANDLE_VALUE) {
+    char b[4096];
+    DWORD n = 0;
+    if (ReadFile(f, b, sizeof b, &n, nullptr)) s.assign(b, n);
+    CloseHandle(f);
+  }
+  if (s.find("\"langue\": \"en\"") != std::string::npos) return true;
+  if (s.find("\"langue\": \"fr\"") != std::string::npos) return false;
+  return PRIMARYLANGID(GetUserDefaultUILanguage()) != LANG_FRENCH;
+}
+template <class C> static const C *tr(const C *fr, const C *en) { return anglais() ? en : fr; }
+
 // écran d'attente et écran d'erreur : page fixe, sans script ni ressource extérieure
 static std::string page(const std::string &title, const std::string &text, bool spin) {
-  return "<!DOCTYPE html><html lang=fr><meta charset=utf-8><title>GPS Zyphro</title><style>"
+  return std::string("<!DOCTYPE html><html lang=") + tr("fr", "en") + "><meta charset=utf-8><title>GPS Zyphro</title><style>"
          "html,body{margin:0;height:100%;background:#16202b;color:#e8eef5;font:18px/1.45 'Segoe UI',system-ui,sans-serif}"
          "body{display:flex;align-items:center;justify-content:center}main{max-width:36rem;padding:2rem;text-align:center}"
          "h1{font-size:1.5rem;margin:.8rem 0}p{color:#9fb0c3;margin:.4rem 0}code{color:#e8eef5;word-break:break-all}"
          ".s{width:42px;height:42px;margin:auto;border:4px solid #26323f;border-top-color:#3ddc84;border-radius:50%;animation:r 1s linear infinite}"
          "@keyframes r{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.s{animation:none}}</style><main>" +
-         std::string(spin ? "<div class=s role=progressbar aria-label='Démarrage'></div>" : "") + "<h1>" + html_esc(title) + "</h1><p>" + text + "</p></main></html>";
+         (spin ? std::string("<div class=s role=progressbar aria-label='") + tr("Démarrage", "Starting") + "'></div>" : "") + "<h1>" + html_esc(title) + "</h1><p>" + text + "</p></main></html>";
 }
 
 static void show_window() {
@@ -97,9 +113,9 @@ static void quit() {
 
 static void tray_menu() {
   HMENU menu = CreatePopupMenu();
-  AppendMenuW(menu, MF_STRING, 1, L"Ouvrir le GPS");
+  AppendMenuW(menu, MF_STRING, 1, tr(L"Ouvrir le GPS", L"Open the GPS"));
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(menu, MF_STRING, 2, L"Quitter le GPS");
+  AppendMenuW(menu, MF_STRING, 2, tr(L"Quitter le GPS", L"Quit the GPS"));
   SetMenuDefaultItem(menu, 1, FALSE);
   POINT p;
   GetCursorPos(&p);
@@ -116,8 +132,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (!g_told) {
       g_told = true;
       g_nid.uFlags = NIF_INFO;
-      lstrcpynW(g_nid.szInfoTitle, L"Le GPS continue", 64);
-      lstrcpynW(g_nid.szInfo, L"Il reste ici, près de l'horloge. Clic droit sur l'icône : Quitter.", 256);
+      lstrcpynW(g_nid.szInfoTitle, tr(L"Le GPS continue", L"The GPS keeps running"), 64);
+      lstrcpynW(g_nid.szInfo, tr(L"Il reste ici, près de l'horloge. Clic droit sur l'icône : Quitter.", L"It stays here, near the clock. Right-click the icon: Quit."), 256);
       g_nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
       Shell_NotifyIconW(NIM_MODIFY, &g_nid);
       g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
@@ -179,7 +195,7 @@ static void watch_engine(HANDLE out, HANDLE proc) {
   note("sortie du moteur fermée, code " + std::to_string(code));
   bool essai = !g_port && maj_en_essai(g_dir);
   if (code == CODE_MAJ || essai) {
-    show_page(page(essai ? "Retour à la version précédente…" : "Mise à jour du GPS…", "Le GPS va se relancer tout seul.", true));
+    show_page(page(essai ? tr("Retour à la version précédente…", "Going back to the previous version…") : tr("Mise à jour du GPS…", "Updating the GPS…"), tr("Le GPS va se relancer tout seul.", "The GPS will restart by itself."), true));
     TerminateJobObject(g_job, 0);  // une carte en construction tiendrait les dossiers python et app
     bool ok = essai ? maj_revenir(g_dir) : maj_appliquer(g_dir);
     note(std::string(essai ? "retour en arrière : " : "mise à jour : ") + (ok ? "faite" : "échec"));
@@ -189,8 +205,8 @@ static void watch_engine(HANDLE out, HANDLE proc) {
       return;
     }
   }
-  show_page(page(g_port ? "Le GPS s'est arrêté" : "Le GPS n'a pas pu démarrer",
-                 "Ferme cette fenêtre puis relance ZGPS. Si le problème revient, envoie ce fichier : <code>" + html_esc(utf8(g_journal)) +
+  show_page(page(g_port ? tr("Le GPS s'est arrêté", "The GPS has stopped") : tr("Le GPS n'a pas pu démarrer", "The GPS could not start"),
+                 std::string(tr("Ferme cette fenêtre puis relance ZGPS. Si le problème revient, envoie ce fichier : <code>", "Close this window, then restart ZGPS. If the problem comes back, send this file: <code>")) + html_esc(utf8(g_journal)) +
                      "</code> (code " + std::to_string(code) + ").",
                  false));
 }
@@ -302,10 +318,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
       g_taskbar = RegisterWindowMessageW(L"TaskbarCreated");
     }
     if (started) {
-      wv.set_html(page("Démarrage du GPS…", "Quelques secondes.", true));
+      wv.set_html(page(tr("Démarrage du GPS…", "Starting the GPS…"), tr("Quelques secondes.", "A few seconds."), true));
       std::thread(watch_engine, out, proc).detach();
     } else {
-      wv.set_html(page("Le GPS n'a pas pu démarrer", "Le dossier python est introuvable ou incomplet : décompresse à nouveau le GPS, en gardant tous ses dossiers.", false));
+      wv.set_html(page(tr("Le GPS n'a pas pu démarrer", "The GPS could not start"), tr("Le dossier python est introuvable ou incomplet : décompresse à nouveau le GPS, en gardant tous ses dossiers.", "The python folder is missing or incomplete: extract the GPS again, keeping all its folders."), false));
     }
     note("fenêtre prête");
     wv.run();
@@ -314,7 +330,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
   } catch (const std::exception &e) {
     note(std::string("WebView2 en échec : ") + e.what());
     Shell_NotifyIconW(NIM_DELETE, &g_nid);
-    MessageBoxW(nullptr, L"Le GPS a besoin de Microsoft Edge WebView2, présent d'office sur Windows 10 et 11. Installe « WebView2 Runtime » depuis le site de Microsoft, puis relance ZGPS.",
+    MessageBoxW(nullptr, tr(L"Le GPS a besoin de Microsoft Edge WebView2, présent d'office sur Windows 10 et 11. Installe « WebView2 Runtime » depuis le site de Microsoft, puis relance ZGPS.", L"The GPS needs Microsoft Edge WebView2, built into Windows 10 and 11. Install “WebView2 Runtime” from the Microsoft website, then restart ZGPS."),
                 TITLE, MB_ICONWARNING);
     return 3;
   }

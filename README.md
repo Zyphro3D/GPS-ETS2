@@ -12,6 +12,7 @@ Le GPS tourne sur le PC du jeu. Le téléphone ouvre simplement une page web par
 - **Cartes de mods** : ajoutées quand tu ouvres ton profil dans le jeu, une fois ZGPS lancé. Un mod protégé, illisible pour ZGPS, est signalé sur la page du PC.
 - **Réglages sur le PC** : guidage ou carte complète, lieux affichés (stations, aires, radars…). Le téléphone suit, sans bouton par-dessus le guidage.
 - **Connexion par QR code** : tu compares un code à 6 chiffres, puis tu cliques sur « Autoriser » sur le PC.
+- **En français et en anglais** : le GPS suit la langue du navigateur, ou celle que tu choisis sur la page du PC.
 - **Écran du téléphone gardé allumé** tant que la page est affichée.
 - **Mise à jour en un clic**, avec retour automatique à l'ancienne version si la nouvelle ne démarre pas.
 

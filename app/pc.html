@@ -48,106 +48,114 @@ h3{margin:1rem 0 .4rem;font-size:1.05rem}
 </style>
 </head>
 <body>
-<header><img src="/icon.png" alt=""><h1>GPS Zyphro <span class="mut" id="ver"></span></h1><span class="pill" id="jeu">Jeu</span><span class="pill" id="carte">Carte</span><button type="button" id="ecran" title="Ouvre le GPS dans le navigateur de ce PC (écran secondaire)">Ouvrir le GPS sur cet écran</button></header>
+<header><img src="/icon.png" alt=""><h1>GPS Zyphro <span class="mut" id="ver"></span></h1><span class="pill" id="jeu">⟦Jeu⟧</span><span class="pill" id="carte">⟦Carte⟧</span><button type="button" id="ecran" title="⟦Ouvre le GPS dans le navigateur de ce PC (écran secondaire)⟧">⟦Ouvrir le GPS sur cet écran⟧</button></header>
 <main>
   <section aria-labelledby="h-prep" id="prep" hidden>
-    <h2 id="h-prep">Préparation de la carte</h2>
-    <p class="mut" style="margin:0 0 .8rem">Seulement au premier lancement, puis après une mise à jour du jeu ou un changement de tes mods de carte. Les fichiers du jeu sont lus, jamais modifiés.</p>
+    <h2 id="h-prep">⟦Préparation de la carte⟧</h2>
+    <p class="mut" style="margin:0 0 .8rem">⟦Seulement au premier lancement, puis après une mise à jour du jeu ou un changement de tes mods de carte. Les fichiers du jeu sont lus, jamais modifiés.⟧</p>
     <div id="jobs" aria-live="polite"></div>
     <div id="plug"></div>
   </section>
   <section aria-labelledby="h-new">
-    <h2 id="h-new">Connecter un téléphone ou une tablette</h2>
+    <h2 id="h-new">⟦Connecter un téléphone ou une tablette⟧</h2>
     <div id="reqs" aria-live="assertive"></div>
     <div class="qr">
-      <div class="img" id="qr" role="img" aria-label="QR code de connexion"></div>
+      <div class="img" id="qr" role="img" aria-label="⟦QR code de connexion⟧"></div>
       <div>
-        <p style="margin:0 0 .4rem">1. Scanne ce QR code avec l'appareil photo (même Wi-Fi que ce PC).</p>
-        <p style="margin:0 0 .2rem" class="mut">Ou ouvre l'adresse et tape le code :</p>
+        <p style="margin:0 0 .4rem">⟦1. Scanne ce QR code avec l'appareil photo (même Wi-Fi que ce PC).⟧</p>
+        <p style="margin:0 0 .2rem" class="mut">⟦Ou ouvre l'adresse et tape le code :⟧</p>
         <div class="url" id="url"></div>
         <div class="code" id="code" style="margin:.4rem 0"></div>
-        <p style="margin:0 0 .6rem">2. Compare le code affiché sur le téléphone, puis clique <b>Autoriser</b> ici.</p>
+        <p style="margin:0 0 .6rem">⟦2. Compare le code affiché sur le téléphone, puis clique <b>Autoriser</b> ici.⟧</p>
         <p class="mut" style="margin:0" id="exp"></p>
-        <button type="button" id="renew" style="margin-top:.5rem">Nouveau code</button>
+        <button type="button" id="renew" style="margin-top:.5rem">⟦Nouveau code⟧</button>
       </div>
     </div>
-    <details style="margin-top:1rem"><summary>Le téléphone n’ouvre pas la page ?</summary>
+    <details style="margin-top:1rem"><summary>⟦Le téléphone n’ouvre pas la page ?⟧</summary>
       <ul style="margin:.5rem 0 0">
-        <li>Il doit être sur le même Wi-Fi que ce PC, pas sur le réseau « invité » ni en 4G/5G.</li>
-        <li>Au premier lancement, Windows demande si le GPS peut communiquer sur le réseau : réponds <b>Autoriser</b>. Si tu as refusé, autorise ZGPSMoteur dans « Autoriser une application via le pare-feu Windows ».</li>
+        <li>⟦Il doit être sur le même Wi-Fi que ce PC, pas sur le réseau « invité » ni en 4G/5G.⟧</li>
+        <li>⟦Au premier lancement, Windows demande si le GPS peut communiquer sur le réseau : réponds <b>Autoriser</b>. Si tu as refusé, autorise ZGPSMoteur dans « Autoriser une application via le pare-feu Windows ».⟧</li>
       </ul>
     </details>
-    <p class="mut" style="margin:.8rem 0 0">La liaison est directe entre ce PC et le téléphone : elle marche sans internet.</p>
+    <p class="mut" style="margin:.8rem 0 0">⟦La liaison est directe entre ce PC et le téléphone : elle marche sans internet.⟧</p>
   </section>
   <section aria-labelledby="h-aff">
-    <h2 id="h-aff">Affichage du téléphone</h2>
-    <p class="mut" style="margin:0 0 .6rem">Les téléphones et tablettes suivent ces choix tout de suite.</p>
-    <p class="mut" style="margin:0 0 .6rem">Plein écran : il suffit de toucher l’écran de l’appareil. Pour que la barre d’adresse ne revienne jamais, ajoute la page à l’écran d’accueil (Android : menu du navigateur → « Ajouter à l’écran d’accueil » ; iPhone et iPad : Partager → « Sur l’écran d’accueil »). Couché, l’écran passe tout seul en deux colonnes : carte à gauche, mission et camion à droite.</p>
-    <div class="choix" role="radiogroup" aria-label="Vue">
-      <label><input type="radio" name="vue" value="guidage"> Guidage</label>
-      <label><input type="radio" name="vue" value="carte"> Carte complète</label>
+    <h2 id="h-aff">⟦Affichage du téléphone⟧</h2>
+    <p class="mut" style="margin:0 0 .6rem">⟦Les téléphones et tablettes suivent ces choix tout de suite.⟧</p>
+    <h3>⟦Langue⟧</h3>
+    <p class="mut" style="margin:0 0 .6rem">⟦« Automatique » suit la langue du navigateur de chaque appareil.⟧</p>
+    <div class="choix" role="radiogroup" aria-label="⟦Langue⟧">
+      <label><input type="radio" name="langue" value="auto">⟦ Automatique⟧</label>
+      <label><input type="radio" name="langue" value="fr"> Français</label>
+      <label><input type="radio" name="langue" value="en"> English</label>
     </div>
-    <h3>Distances des manœuvres et des radars</h3>
-    <p class="mut" style="margin:0 0 .6rem">La carte du jeu est compressée (environ 1 km parcouru pour 19 km annoncés, moins en ville). « Comme le jeu » donne les mêmes chiffres que le GPS du jeu, qui défilent vite ; « Réellement parcourues » donne la distance que l’on voit par le pare-brise.</p>
+    <h3>⟦Vue⟧</h3>
+    <p class="mut" style="margin:0 0 .6rem">⟦Plein écran : il suffit de toucher l’écran de l’appareil. Pour que la barre d’adresse ne revienne jamais, ajoute la page à l’écran d’accueil (Android : menu du navigateur → « Ajouter à l’écran d’accueil » ; iPhone et iPad : Partager → « Sur l’écran d’accueil »). Couché, l’écran passe tout seul en deux colonnes : carte à gauche, mission et camion à droite.⟧</p>
+    <div class="choix" role="radiogroup" aria-label="⟦Vue⟧">
+      <label><input type="radio" name="vue" value="guidage">⟦ Guidage⟧</label>
+      <label><input type="radio" name="vue" value="carte">⟦ Carte complète⟧</label>
+    </div>
+    <h3>⟦Distances des manœuvres et des radars⟧</h3>
+    <p class="mut" style="margin:0 0 .6rem">⟦La carte du jeu est compressée (environ 1 km parcouru pour 19 km annoncés, moins en ville). « Comme le jeu » donne les mêmes chiffres que le GPS du jeu, qui défilent vite ; « Réellement parcourues » donne la distance que l’on voit par le pare-brise.⟧</p>
     <div class="choix" role="radiogroup" aria-label="Distances">
-      <label><input type="radio" name="unites" value="jeu"> Comme le jeu</label>
-      <label><input type="radio" name="unites" value="monde"> Réellement parcourues</label>
+      <label><input type="radio" name="unites" value="jeu">⟦ Comme le jeu⟧</label>
+      <label><input type="radio" name="unites" value="monde">⟦ Réellement parcourues⟧</label>
     </div>
-    <h3>Taille de l’écriture</h3>
-    <p class="mut" style="margin:0 0 .6rem">Agrandit la mission et l’ordinateur de bord : le bandeau du haut, et la colonne de droite quand l’appareil est couché.</p>
-    <div class="choix" role="radiogroup" aria-label="Taille de l’écriture">
-      <label><input type="radio" name="texte" value="petit"> Petite</label>
-      <label><input type="radio" name="texte" value="normal"> Normale</label>
-      <label><input type="radio" name="texte" value="grand"> Grande</label>
-      <label><input type="radio" name="texte" value="enorme"> Très grande</label>
+    <h3>⟦Taille de l’écriture⟧</h3>
+    <p class="mut" style="margin:0 0 .6rem">⟦Agrandit la mission et l’ordinateur de bord : le bandeau du haut, et la colonne de droite quand l’appareil est couché.⟧</p>
+    <div class="choix" role="radiogroup" aria-label="⟦Taille de l’écriture⟧">
+      <label><input type="radio" name="texte" value="petit">⟦ Petite⟧</label>
+      <label><input type="radio" name="texte" value="normal">⟦ Normale⟧</label>
+      <label><input type="radio" name="texte" value="grand">⟦ Grande⟧</label>
+      <label><input type="radio" name="texte" value="enorme">⟦ Très grande⟧</label>
     </div>
-    <h3>Couleurs de la carte complète</h3>
-    <p class="mut" style="margin:0 0 .6rem">La vue de guidage reste sombre : elle est faite pour être regardée du coin de l’œil, de jour comme de nuit.</p>
-    <div class="choix" role="radiogroup" aria-label="Couleurs de la carte">
-      <label><input type="radio" name="theme" value="sombre"> Sombre</label>
-      <label><input type="radio" name="theme" value="clair"> Clair</label>
+    <h3>⟦Couleurs de la carte complète⟧</h3>
+    <p class="mut" style="margin:0 0 .6rem">⟦La vue de guidage reste sombre : elle est faite pour être regardée du coin de l’œil, de jour comme de nuit.⟧</p>
+    <div class="choix" role="radiogroup" aria-label="⟦Couleurs de la carte⟧">
+      <label><input type="radio" name="theme" value="sombre">⟦ Sombre⟧</label>
+      <label><input type="radio" name="theme" value="clair">⟦ Clair⟧</label>
     </div>
-    <h3>Voix</h3>
-    <p class="mut" style="margin:0 0 .6rem">L’appareil annonce les manœuvres à voix haute, avec la voix du navigateur. Il faut toucher l’écran une fois après l’ouverture de la page pour que le navigateur autorise le son.</p>
-    <label><input type="checkbox" name="voix"> Annoncer les manœuvres à voix haute</label>
-    <h3>Lieux affichés</h3>
+    <h3>⟦Voix⟧</h3>
+    <p class="mut" style="margin:0 0 .6rem">⟦L’appareil annonce les manœuvres à voix haute, avec la voix du navigateur. Il faut toucher l’écran une fois après l’ouverture de la page pour que le navigateur autorise le son.⟧</p>
+    <label><input type="checkbox" name="voix">⟦ Annoncer les manœuvres à voix haute⟧</label>
+    <h3>⟦Lieux affichés⟧</h3>
     <div id="genres"></div>
-    <div style="display:flex;gap:.5rem;margin-top:.8rem"><button type="button" id="gtout">Tout</button><button type="button" id="grien">Rien</button></div>
+    <div style="display:flex;gap:.5rem;margin-top:.8rem"><button type="button" id="gtout">⟦Tout⟧</button><button type="button" id="grien">⟦Rien⟧</button></div>
   </section>
   <section aria-labelledby="h-diag">
-    <h2 id="h-diag">Un problème ?</h2>
-    <p class="mut" style="margin:0 0 .6rem">Enregistre le fichier de diagnostic et envoie-le : il dit la version du GPS, les jeux trouvés, les mods de carte actifs, le résultat de la construction de la carte et ce que répond le navigateur du téléphone. Ni mot de passe, ni adresse du réseau, ni nom de compte.</p>
-    <h3>Signaler un problème</h3>
-    <p class="mut" style="margin:0 0 .6rem">Dis en une phrase ce qui ne va pas, puis envoie : le GPS joint tout seul son diagnostic, les dernières minutes de guidage (position, itinéraire, manœuvres annoncées) et le morceau de carte autour. C’est ce qui permet de rejouer la scène et de corriger. Fais-le peu après le problème, sans quitter la partie.</p>
-    <label class="mut" for="bugtxt">Que s’est-il passé ?</label>
-    <textarea id="bugtxt" rows="3" maxlength="4000" placeholder="Exemple : il me fait tourner à droite alors que la route est barrée, juste avant la livraison à Munich."></textarea>
-    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><button type="button" class="p" id="bug">Envoyer le rapport</button><button type="button" id="bugsave">Enregistrer le rapport</button></div>
+    <h2 id="h-diag">⟦Un problème ?⟧</h2>
+    <p class="mut" style="margin:0 0 .6rem">⟦Enregistre le fichier de diagnostic et envoie-le : il dit la version du GPS, les jeux trouvés, les mods de carte actifs, le résultat de la construction de la carte et ce que répond le navigateur du téléphone. Ni mot de passe, ni adresse du réseau, ni nom de compte.⟧</p>
+    <h3>⟦Signaler un problème⟧</h3>
+    <p class="mut" style="margin:0 0 .6rem">⟦Dis en une phrase ce qui ne va pas, puis envoie : le GPS joint tout seul son diagnostic, les dernières minutes de guidage (position, itinéraire, manœuvres annoncées) et le morceau de carte autour. C’est ce qui permet de rejouer la scène et de corriger. Fais-le peu après le problème, sans quitter la partie.⟧</p>
+    <label class="mut" for="bugtxt">⟦Que s’est-il passé ?⟧</label>
+    <textarea id="bugtxt" rows="3" maxlength="4000" placeholder="⟦Exemple : il me fait tourner à droite alors que la route est barrée, juste avant la livraison à Munich.⟧"></textarea>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><button type="button" class="p" id="bug">⟦Envoyer le rapport⟧</button><button type="button" id="bugsave">⟦Enregistrer le rapport⟧</button></div>
     <p id="bugmsg" class="mut" style="margin:.6rem 0 0" role="status"></p>
-    <h3>Fichiers à enregistrer</h3>
-    <div style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" id="diag">Enregistrer le fichier de diagnostic</button><button type="button" id="sect">Enregistrer les secteurs illisibles</button></div>
-    <p class="mut" style="margin:.6rem 0 0">Les secteurs illisibles sont les morceaux de carte d’un mod que le GPS ne sait pas encore lire : c’est ce qui laisse des coins vides. Le fichier ne contient que ces morceaux de carte du jeu, rien de personnel. Sans coin vide signalé, il n’y a rien à enregistrer.</p>
+    <h3>⟦Fichiers à enregistrer⟧</h3>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" id="diag">⟦Enregistrer le fichier de diagnostic⟧</button><button type="button" id="sect">⟦Enregistrer les secteurs illisibles⟧</button></div>
+    <p class="mut" style="margin:.6rem 0 0">⟦Les secteurs illisibles sont les morceaux de carte d’un mod que le GPS ne sait pas encore lire : c’est ce qui laisse des coins vides. Le fichier ne contient que ces morceaux de carte du jeu, rien de personnel. Sans coin vide signalé, il n’y a rien à enregistrer.⟧</p>
   </section>
   <section aria-labelledby="h-dev">
-    <h2 id="h-dev">Appareils autorisés</h2>
+    <h2 id="h-dev">⟦Appareils autorisés⟧</h2>
     <table><tbody id="devs"></tbody></table>
-    <p class="mut" style="margin:.8rem 0 0">Un appareil retiré devra être autorisé à nouveau.</p>
+    <p class="mut" style="margin:.8rem 0 0">⟦Un appareil retiré devra être autorisé à nouveau.⟧</p>
   </section>
   <section aria-labelledby="h-tls" id="tls" hidden>
-    <h2 id="h-tls">Connexion chiffrée (HTTPS)</h2>
-    <p style="margin:0 0 .4rem">La première fois, le téléphone signale une connexion « non privée » : c'est normal, le certificat vient de ce PC. Choisis <b>Paramètres avancés</b> puis <b>Continuer</b>.</p>
-    <p style="margin:0 0 .3rem">Pour ne plus jamais voir l'alerte, installe le certificat du GPS sur le téléphone :</p>
+    <h2 id="h-tls">⟦Connexion chiffrée (HTTPS)⟧</h2>
+    <p style="margin:0 0 .4rem">⟦La première fois, le téléphone signale une connexion « non privée » : c'est normal, le certificat vient de ce PC. Choisis <b>Paramètres avancés</b> puis <b>Continuer</b>.⟧</p>
+    <p style="margin:0 0 .3rem">⟦Pour ne plus jamais voir l'alerte, installe le certificat du GPS sur le téléphone :⟧</p>
     <ol>
-      <li><b>Android</b> : ouvre <span class="url" id="caurl"></span>, puis Paramètres › Sécurité › Chiffrement et identifiants › Installer un certificat › Certificat CA.</li>
-      <li><b>iPhone / iPad</b> : ouvre la même adresse dans Safari, installe le profil (Réglages › Profil téléchargé), puis Réglages › Général › Informations › Réglages des certificats : active « GPS Zyphro ».</li>
+      <li>⟦<b>Android</b> : ouvre ⟧<span class="url" id="caurl"></span>⟦, puis Paramètres › Sécurité › Chiffrement et identifiants › Installer un certificat › Certificat CA.⟧</li>
+      <li>⟦<b>iPhone / iPad</b> : ouvre la même adresse dans Safari, installe le profil (Réglages › Profil téléchargé), puis Réglages › Général › Informations › Réglages des certificats : active « GPS Zyphro ».⟧</li>
     </ol>
-    <p class="mut" style="margin:.5rem 0 0">Empreinte : <span id="fp"></span>. Ce certificat ne vaut que pour les adresses du réseau local : il ne peut servir pour aucun site Internet.</p>
+    <p class="mut" style="margin:.5rem 0 0">⟦Empreinte : ⟧<span id="fp"></span>⟦. Ce certificat ne vaut que pour les adresses du réseau local : il ne peut servir pour aucun site Internet.⟧</p>
   </section>
   <section aria-labelledby="h-upd" id="upd" hidden>
-    <h2 id="h-upd">Mise à jour</h2>
+    <h2 id="h-upd">⟦Mise à jour⟧</h2>
     <p id="updtxt" role="status" style="margin:0 0 .6rem"></p>
     <ul id="updnotes" style="margin:0 0 .8rem" hidden></ul>
-    <button type="button" class="p" id="updgo" hidden>Installer et redémarrer</button>
-    <button type="button" id="updchk">Rechercher</button>
+    <button type="button" class="p" id="updgo" hidden>⟦Installer et redémarrer⟧</button>
+    <button type="button" id="updchk">⟦Rechercher⟧</button>
   </section>
 </main>
 <script>
@@ -158,19 +166,19 @@ h3{margin:1rem 0 .4rem;font-size:1.05rem}
 var $=function(i){return document.getElementById(i)},last='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function api(path,body){return fetch(path,{method:body?'POST':'GET',headers:Object.assign({'X-ZGPS':'pc'},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,cache:'no-store'}).then(function(r){return r.json()})}
-function ago(t){if(!t)return '';var s=Date.now()/1000-t;return s<90?'à l’instant':s<5400?'il y a '+Math.round(s/60)+' min':s<172800?'il y a '+Math.round(s/3600)+' h':'il y a '+Math.round(s/86400)+' j'}
+function ago(t){if(!t)return '';var s=Date.now()/1000-t;return s<90?'⟦à l’instant⟧':s<5400?⟦'il y a '+Math.round(s/60)+' min'⟧:s<172800?⟦'il y a '+Math.round(s/3600)+' h'⟧:⟦'il y a '+Math.round(s/86400)+' j'⟧}
 function draw(j){
-  $('jeu').textContent=j.jeu?({ets2:'ETS2',ats:'ATS'}[j.jeu]||j.jeu)+(j.telemetrie?' · en route':' · en attente'):j.telemetrie?'Jeu lancé':'Jeu fermé';$('jeu').className='pill '+(j.telemetrie?'ok':'');
+  $('jeu').textContent=j.jeu?({ets2:'ETS2',ats:'ATS'}[j.jeu]||j.jeu)+(j.telemetrie?'⟦ · en route⟧':'⟦ · en attente⟧'):j.telemetrie?'⟦Jeu lancé⟧':'⟦Jeu fermé⟧';$('jeu').className='pill '+(j.telemetrie?'ok':'');
   var busy=prep(j);
-  $('carte').textContent=j.cartes&&j.cartes.length?'Carte '+j.cartes.map(function(c){return c.toUpperCase()}).join(' + '):busy?'Carte en préparation':'Pas de carte';$('carte').className='pill '+(j.cartes&&j.cartes.length?'ok':'warn');
+  $('carte').textContent=j.cartes&&j.cartes.length?'⟦Carte ⟧'+j.cartes.map(function(c){return c.toUpperCase()}).join(' + '):busy?'⟦Carte en préparation⟧':'⟦Pas de carte⟧';$('carte').className='pill '+(j.cartes&&j.cartes.length?'ok':'warn');
   if(j.version)$('ver').textContent=j.version;
   affiche(j.affichage);
   var inv=j.invite;if(inv.qr!==last){$('qr').innerHTML=inv.qr;last=inv.qr}
   $('url').textContent=inv.url;$('code').textContent=inv.code.slice(0,3)+' '+inv.code.slice(3);
-  $('exp').textContent=j.lan?'Code valable encore '+Math.max(1,Math.ceil(inv.reste/60))+' min.':'Ce PC n’est relié à aucun réseau local : le téléphone ne pourra pas le joindre.';
-  $('reqs').innerHTML=j.pending.map(function(p){return '<div class="req"><div class="who"><b>'+esc(p.name)+'</b><div class="mut">'+esc(p.ip)+' · demande de connexion</div></div><div class="code">'+esc(p.confirm.slice(0,3)+' '+p.confirm.slice(3))+'</div><div><button class="p" data-ok="'+esc(p.rid)+'">Autoriser</button> <button class="d" data-no="'+esc(p.rid)+'">Refuser</button></div></div>'}).join('');
+  $('exp').textContent=j.lan?'⟦Code valable encore ⟧'+Math.max(1,Math.ceil(inv.reste/60))+' min.':'⟦Ce PC n’est relié à aucun réseau local : le téléphone ne pourra pas le joindre.⟧';
+  $('reqs').innerHTML=j.pending.map(function(p){return '<div class="req"><div class="who"><b>'+esc(p.name)+'</b><div class="mut">'+esc(p.ip)+'⟦ · demande de connexion⟧</div></div><div class="code">'+esc(p.confirm.slice(0,3)+' '+p.confirm.slice(3))+'</div><div><button class="p" data-ok="'+esc(p.rid)+'">⟦Autoriser⟧</button> <button class="d" data-no="'+esc(p.rid)+'">⟦Refuser⟧</button></div></div>'}).join('');
   var a=document.activeElement,editing=a&&a.dataset&&a.dataset.name;
-  if(!editing)$('devs').innerHTML=j.devices.length?j.devices.map(function(d){return '<tr><td><input data-name="'+esc(d.id)+'" value="'+esc(d.name)+'" aria-label="Nom de l’appareil" maxlength="40"></td><td class="mut">'+esc(ago(d.seen))+'</td><td style="text-align:right"><button class="d" data-rm="'+esc(d.id)+'">Retirer</button></td></tr>'}).join(''):'<tr><td class="empty">Aucun appareil pour l’instant.</td></tr>';
+  if(!editing)$('devs').innerHTML=j.devices.length?j.devices.map(function(d){return '<tr><td><input data-name="'+esc(d.id)+'" value="'+esc(d.name)+'" aria-label="⟦Nom de l’appareil⟧" maxlength="40"></td><td class="mut">'+esc(ago(d.seen))+'</td><td style="text-align:right"><button class="d" data-rm="'+esc(d.id)+'">⟦Retirer⟧</button></td></tr>'}).join(''):'<tr><td class="empty">⟦Aucun appareil pour l’instant.⟧</td></tr>';
   if(j.tls){$('tls').hidden=false;$('caurl').textContent=j.tls.ca;$('fp').textContent=j.tls.empreinte}
   if(j.maj){var m=j.maj,n=m.notes||[],txt=m.texte||'';$('upd').hidden=false;$('upd').className=m.version?'neuf':'';if($('updtxt').textContent!==txt)$('updtxt').textContent=txt;
     $('updnotes').hidden=!n.length;$('updnotes').innerHTML=n.map(function(t){return '<li>'+esc(t)+'</li>'}).join('');
@@ -180,15 +188,15 @@ var GN={ets2:'Euro Truck Simulator 2',ats:'American Truck Simulator'};
 function prep(j){
   var p=j.preparation||{},ks=Object.keys(p),busy=ks.filter(function(g){return p[g].etat==='construction'});
   var notes=Object.keys(j.plugin||{}).map(function(g){var v=j.plugin[g],n=GN[g]||g;
-    return v==='installe'?'<p class="note">Plugin posé dans '+esc(n)+' : au prochain lancement du jeu, accepte la fenêtre « SDK features » (OK).</p>'
-      :v==='verrouille'?'<p class="note">Plugin de '+esc(n)+' pas mis à jour : le jeu le verrouille. Ferme le jeu puis relance le GPS.</p>':''}).join('');
-  var fails=ks.filter(function(g){return p[g].etat==='echec'}).map(function(g){return '<p class="note">Carte de '+esc(GN[g]||g)+' impossible à préparer : le GPS montre la position sans itinéraire. Détail dans le dossier cartes du GPS.</p>'}).join('');
+    return v==='installe'?'<p class="note">⟦Plugin posé dans ⟧'+esc(n)+'⟦ : au prochain lancement du jeu, accepte la fenêtre « SDK features » (OK).⟧</p>'
+      :v==='verrouille'?'<p class="note">⟦Plugin de ⟧'+esc(n)+'⟦ pas mis à jour : le jeu le verrouille. Ferme le jeu puis relance le GPS.⟧</p>':''}).join('');
+  var fails=ks.filter(function(g){return p[g].etat==='echec'}).map(function(g){return '<p class="note">⟦Carte de ⟧'+esc(GN[g]||g)+'⟦ impossible à préparer : le GPS montre la position sans itinéraire. Détail dans le dossier cartes du GPS.⟧</p>'}).join('');
   var md=ks.map(function(g){var v=p[g],n=esc(GN[g]||g),t='';
-    if(v.mods_echec)t+='<p class="note">'+n+' : la carte n’a pas pu être faite avec tes mods, elle montre le jeu sans eux.</p>';
-    else if(v.mods&&v.etat==='prete')t+='<p class="mut" style="margin:.6rem 0 0">'+n+' : carte faite avec tes mods.</p>';
-    if((v.mods_illisibles||[]).length)t+='<p class="note">'+n+', mods illisibles : '+esc(v.mods_illisibles.join(', '))+'. S’ils ajoutent des routes, elles manquent sur le GPS.</p>';return t}).join('');
+    if(v.mods_echec)t+='<p class="note">'+n+'⟦ : la carte n’a pas pu être faite avec tes mods, elle montre le jeu sans eux.⟧</p>';
+    else if(v.mods&&v.etat==='prete')t+='<p class="mut" style="margin:.6rem 0 0">'+n+'⟦ : carte faite avec tes mods.⟧</p>';
+    if((v.mods_illisibles||[]).length)t+='<p class="note">'+n+'⟦, mods illisibles : ⟧'+esc(v.mods_illisibles.join(', '))+'⟦. S’ils ajoutent des routes, elles manquent sur le GPS.⟧</p>';return t}).join('');
   $('prep').hidden=!(busy.length||notes||fails||md);
-  $('jobs').innerHTML=busy.map(function(g){var v=p[g];return '<div class="job"><div class="lab"><span>'+esc(GN[g]||g)+' · '+esc(v.etape||'')+'</span><span>'+(v.pct|0)+' %</span></div><progress max="100" value="'+(v.pct|0)+'" aria-label="Préparation de la carte '+esc(GN[g]||g)+'"></progress></div>'}).join('');
+  $('jobs').innerHTML=busy.map(function(g){var v=p[g];return '<div class="job"><div class="lab"><span>'+esc(GN[g]||g)+' · '+esc(v.etape||'')+'</span><span>'+(v.pct|0)+'⟦ %⟧</span></div><progress max="100" value="'+(v.pct|0)+'" aria-label="⟦Préparation de la carte ⟧'+esc(GN[g]||g)+'"></progress></div>'}).join('');
   $('plug').innerHTML=notes+fails+md;
   return busy.length>0;
 }
@@ -197,18 +205,19 @@ $('genres').innerHTML=KINDS.map(function(k){return '<label><input type="checkbox
 function cases(){return [].slice.call($('genres').querySelectorAll('input'))}
 function radios(n,v){document.querySelectorAll('[name='+n+']').forEach(function(r){r.checked=r.value===v})}
 function choisi(n,d){var r=document.querySelector('[name='+n+']:checked');return r?r.value:d}
-function affiche(A){if(!A||envoi)return;cases().forEach(function(i){i.checked=A.masques.indexOf(i.dataset.g)<0});
-  radios('vue',A.vue);radios('unites',A.unites||'jeu');radios('texte',A.texte||'normal');radios('theme',A.theme||'sombre');
+function affiche(A){if(!A||envoi)return;if(A.langue!==document.documentElement.dataset.choix){location.reload();return}
+  cases().forEach(function(i){i.checked=A.masques.indexOf(i.dataset.g)<0});
+  radios('vue',A.vue);radios('unites',A.unites||'jeu');radios('texte',A.texte||'normal');radios('theme',A.theme||'sombre');radios('langue',A.langue);
   document.querySelector('[name=voix]').checked=!!A.voix}
 function regle(){envoi++;
   api('/api/pc/affichage',{masques:cases().filter(function(i){return !i.checked}).map(function(i){return i.dataset.g}),
-    vue:choisi('vue','guidage'),unites:choisi('unites','jeu'),texte:choisi('texte','normal'),theme:choisi('theme','sombre'),
+    vue:choisi('vue','guidage'),unites:choisi('unites','jeu'),texte:choisi('texte','normal'),theme:choisi('theme','sombre'),langue:choisi('langue','auto'),
     voix:document.querySelector('[name=voix]').checked}).catch(function(){}).then(function(){envoi--})}
-function tick(){api('/api/pc/status').then(draw).catch(function(){$('jeu').textContent='GPS arrêté';$('jeu').className='pill warn'}).then(function(){setTimeout(tick,1500)})}
+function tick(){api('/api/pc/status').then(draw).catch(function(){$('jeu').textContent='⟦GPS arrêté⟧';$('jeu').className='pill warn'}).then(function(){setTimeout(tick,1500)})}
 document.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   if(b.dataset.ok)api('/api/pc/decide',{rid:b.dataset.ok,allow:true});
   else if(b.dataset.no)api('/api/pc/decide',{rid:b.dataset.no,allow:false});
-  else if(b.dataset.rm){if(confirm('Retirer cet appareil ? Il devra être autorisé à nouveau.'))api('/api/pc/revoke',{id:b.dataset.rm})}
+  else if(b.dataset.rm){if(confirm('⟦Retirer cet appareil ? Il devra être autorisé à nouveau.⟧'))api('/api/pc/revoke',{id:b.dataset.rm})}
   else if(b.id==='ecran')api('/api/pc/ouvrir_ecran',{});
   else if(b.id==='gtout'||b.id==='grien'){cases().forEach(function(i){i.checked=b.id==='gtout'});regle()}
   else if(b.id==='renew')api('/api/pc/invite',{});
@@ -225,26 +234,26 @@ function enregistre(obj,nom){var u=URL.createObjectURL(new Blob([JSON.stringify(
   a=document.createElement('a');a.href=u;a.download=nom;document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(u)},5000)}
 function rapport(b,local){var t=$('bugtxt').value.trim(),m=$('bugmsg');
-  if(!t){m.textContent='Dis d’abord ce qui ne va pas.';$('bugtxt').focus();return}
-  var txt=b.textContent;b.disabled=true;b.textContent=local?'Préparation…':'Envoi…';m.textContent='';
+  if(!t){m.textContent='⟦Dis d’abord ce qui ne va pas.⟧';$('bugtxt').focus();return}
+  var txt=b.textContent;b.disabled=true;b.textContent=local?'⟦Préparation…⟧':'⟦Envoi…⟧';m.textContent='';
   api('/api/pc/rapport',{description:t,sans_envoi:!!local}).then(function(r){
-    if(local&&r.rapport){enregistre(r.rapport,'zgps-rapport.json');m.textContent='Rapport enregistré ('+Math.round((r.poids||0)/1024)+' Ko). Envoie-le à Zyphro.';return}
-    if(r.ok){$('bugtxt').value='';m.textContent='Rapport envoyé. Merci : '+(r.id||'')+'';return}
-    if(r.rapport){enregistre(r.rapport,'zgps-rapport.json');m.textContent='Envoi impossible ('+(r.erreur||'')+'). Le rapport vient d’être enregistré : envoie-le à Zyphro.';return}
-    m.textContent='Échec : '+(r.erreur||'le GPS répond ?')})
-  .catch(function(){m.textContent='Échec : le GPS répond ?'})
+    if(local&&r.rapport){enregistre(r.rapport,'zgps-rapport.json');m.textContent='⟦Rapport enregistré (⟧'+Math.round((r.poids||0)/1024)+'⟦ Ko). Envoie-le à Zyphro.⟧';return}
+    if(r.ok){$('bugtxt').value='';m.textContent='⟦Rapport envoyé. Merci : ⟧'+(r.id||'')+'';return}
+    if(r.rapport){enregistre(r.rapport,'zgps-rapport.json');m.textContent='⟦Envoi impossible (⟧'+(r.erreur||'')+'⟦). Le rapport vient d’être enregistré : envoie-le à Zyphro.⟧';return}
+    m.textContent='⟦Échec : ⟧'+(r.erreur||'⟦le GPS répond ?⟧')})
+  .catch(function(){m.textContent='⟦Échec : le GPS répond ?⟧'})
   .then(function(){b.disabled=false;b.textContent=txt})}
 /* ces fichiers demandent l'en-tête X-ZGPS : on les récupère nous-mêmes, puis le navigateur demande où enregistrer */
-function telecharger(b,url,nom){var txt=b.textContent;b.disabled=true;b.textContent='Préparation…';
+function telecharger(b,url,nom){var txt=b.textContent;b.disabled=true;b.textContent='⟦Préparation…⟧';
   fetch(url,{headers:{'X-ZGPS':'pc'},cache:'no-store'}).then(function(r){
     if(r.status===404)throw new Error('vide');
     if(!r.ok)throw new Error(r.status);return r.blob()}).then(function(d){
     var u=URL.createObjectURL(d),a=document.createElement('a');
     a.href=u;a.download=nom;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(u)},5000);b.textContent='Enregistré ✓'})
-  .catch(function(e){b.textContent=e.message==='vide'?'Rien à enregistrer':'Échec : le GPS répond ?'})
+    setTimeout(function(){URL.revokeObjectURL(u)},5000);b.textContent='⟦Enregistré ✓⟧'})
+  .catch(function(e){b.textContent=e.message==='vide'?'⟦Rien à enregistrer⟧':'⟦Échec : le GPS répond ?⟧'})
   .then(function(){setTimeout(function(){b.disabled=false;b.textContent=txt},3000)})}
-document.addEventListener('change',function(e){var i=e.target;if(i.name==='vue'||i.name==='unites'||i.name==='texte'||i.name==='theme'||i.name==='voix'||i.dataset.g)regle();else if(i.dataset&&i.dataset.name)api('/api/pc/rename',{id:i.dataset.name,name:i.value})});
+document.addEventListener('change',function(e){var i=e.target;if(i.name==='vue'||i.name==='unites'||i.name==='texte'||i.name==='theme'||i.name==='voix'||i.name==='langue'||i.dataset.g)regle();else if(i.dataset&&i.dataset.name)api('/api/pc/rename',{id:i.dataset.name,name:i.value})});
 tick();
 })();
 </script>

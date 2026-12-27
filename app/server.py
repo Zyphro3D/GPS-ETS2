@@ -24,6 +24,7 @@ MINIMAP = os.path.join(HERE, "minimap.js")
 sys.path.insert(0, HERE)
 import diagnostic  # noqa: E402  (fichier de diagnostic à envoyer)
 import gps  # noqa: E402  (itinéraire, manœuvres, recalcul)
+import langue  # noqa: E402  (interface en français ou en anglais)
 import qr  # noqa: E402  (code QR de l'appairage)
 import rapport  # noqa: E402  (rapport de bug envoyé d'un clic depuis la page du PC)
 
@@ -692,12 +693,13 @@ class Affichage:
     UNITES = ("jeu", "monde")   # « jeu » : comme le GPS du jeu (mètres du monde × échelle) ; « monde » : mètres réellement parcourus
     TEXTES = ("petit", "normal", "grand", "enorme")   # taille de l'écriture des bandeaux (colonne de droite en mode paysage)
     THEMES = ("sombre", "clair")                      # couleurs de la grande carte
+    LANGUES = langue.CHOIX
 
     def __init__(self, path):
         with open(os.path.join(HERE, "lieux.js"), encoding="utf-8") as f:
             self.genres = re.findall(r"\['(\w+)','[^']+','#", f.read())
         self.path, self.lock = path, threading.Lock()
-        self.d = {"masques": [], "vue": "guidage", "unites": "jeu", "texte": "normal", "theme": "sombre", "voix": False}
+        self.d = {"masques": [], "vue": "guidage", "unites": "jeu", "texte": "normal", "theme": "sombre", "voix": False, "langue": "auto"}
         try:
             with open(path, encoding="utf-8") as f:
                 self.d = self._lire(json.load(f)) or self.d
@@ -713,7 +715,8 @@ class Affichage:
                 "unites": d["unites"] if d.get("unites") in self.UNITES else "jeu",
                 "texte": d["texte"] if d.get("texte") in self.TEXTES else "normal",
                 "theme": d["theme"] if d.get("theme") in self.THEMES else "sombre",
-                "voix": bool(d.get("voix"))}
+                "voix": bool(d.get("voix")),
+                "langue": d["langue"] if d.get("langue") in self.LANGUES else "auto"}
 
     def regler(self, d):
         n = self._lire(d)
@@ -762,7 +765,7 @@ def _page(name, minimap=False):
     if "/*LIEUXJS*/" in html:
         with open(os.path.join(HERE, "lieux.js"), encoding="utf-8") as f:
             html = html.replace("/*LIEUXJS*/", f.read().replace("</", "<\\/"), 1)
-    return html
+    return {l: langue.page(html, l) for l in ("fr", "en")}
 
 
 def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=None):
@@ -797,9 +800,14 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
             self.end_headers()
             self.wfile.write(b)
 
+        def _langue(self):
+            choix = affichage.d["langue"]
+            return choix if choix != "auto" else langue.du_navigateur(self.headers.get("Accept-Language"))
+
         def _html(self, key):
             n = secrets.token_urlsafe(16)
-            return self._send(pages[key].replace("<script>", f'<script nonce="{n}">'), ctype="text/html; charset=utf-8", nonce=n)
+            html = pages[key][self._langue()].replace("<html ", f'<html data-choix="{affichage.d["langue"]}" ', 1)   # la page se recharge si ce choix change
+            return self._send(html.replace("<script>", f'<script nonce="{n}">'), ctype="text/html; charset=utf-8", nonce=n)
 
         def _json(self, obj, code=200, extra=None):
             return self._send(json.dumps(obj, ensure_ascii=False), code, "application/json; charset=utf-8", extra)
@@ -886,7 +894,7 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
             diagnostic.note("rapport de bug : " + ("envoyé (%s)" % info if ok else "échec (%s)" % info))
             if ok:
                 return self._json({"ok": True, "id": info})
-            return self._json({"ok": False, "erreur": info, "rapport": corps}, 200)
+            return self._json({"ok": False, "erreur": re.sub("^(refusé|erreur|envoi impossible)", lambda m: langue.tr(self._langue(), m[0]), info), "rapport": corps}, 200)
 
         def _get_admin(self, path):
             if not self._local():
@@ -925,7 +933,7 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
                           lan=ip != "127.0.0.1", jeu=maps.running(),
                           cartes=sorted(maps.paths), affichage=affichage.d, telemetrie=bool(to_view(source.read()).get("ok")))
                 if hooks:
-                    st.update(hooks.status())
+                    st.update(hooks.status(self._langue()))
                 return self._json(st)
             return self._json({"erreur": "introuvable"}, 404)
 
@@ -979,7 +987,7 @@ def make_handler(source, maps, pairing, affichage, hooks=None, port=9765, ca=Non
                 diagnostic.appareil(ip, {**d, "ua": self.headers.get("User-Agent", "")[:200]})
                 return self._json({"ok": True})
             if path == "/api/pair":
-                code, r = pairing.start(ip, self.headers.get("User-Agent"), d.get("t"), d.get("code"))
+                code, r = pairing.start(ip, self.headers.get("User-Agent"), d.get("t"), d.get("code"), self._langue())
                 return self._json(r, code)
             if path == "/api/pair/wait":
                 r, cookie = pairing.wait(d.get("rid"), d.get("secret"))

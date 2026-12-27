@@ -251,6 +251,10 @@ class ServerTest(unittest.TestCase):
         nonce = r.getheader("Content-Security-Policy").split("'nonce-")[1].split("'")[0]
         self.assertIn(f'<script nonce="{nonce}">'.encode(), html)
         self.assertNotIn(b"<script>", html)
+        self.assertIn(b'<html data-choix="auto" lang="fr">', html)
+        r, html = self.req("GET", "/", headers={"Cookie": val, "Accept-Language": "en-GB,en;q=0.9"})
+        self.assertIn(b'<html data-choix="auto" lang="en">', html)
+        self.assertIn("Connecting…".encode(), html)
 
     def test_body_limits(self):
         self.assertEqual(self.req("POST", "/api/pair", body={"t": "x" * 5000})[0].status, 400)
@@ -351,7 +355,7 @@ class AffichageTest(unittest.TestCase):
             self.assertTrue(a.regler({"masques": ["gas", "inconnu", 3], "vue": "carte"}))
             # sans les clés ajoutées après coup (fichier d'une version antérieure, ou page du PC ancienne) : les défauts
             self.assertEqual(server.Affichage(p).d, {"masques": ["gas"], "vue": "carte", "unites": "jeu",
-                                                     "texte": "normal", "theme": "sombre", "voix": False})
+                                                     "texte": "normal", "theme": "sombre", "voix": False, "langue": "auto"})
             self.assertTrue(a.regler({"masques": [], "vue": "carte", "unites": "monde"}))
             self.assertEqual(server.Affichage(p).d["unites"], "monde")
             self.assertTrue(a.regler({"masques": [], "vue": "carte", "unites": "x"}))

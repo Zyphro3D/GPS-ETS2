@@ -24,6 +24,7 @@ import time
 import webbrowser
 
 import diagnostic
+import langue
 from version import VERSION
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -226,11 +227,11 @@ class Hooks:
         with self.lock:
             self.prep.setdefault(g, {}).update(kw)
 
-    def status(self):
+    def status(self, lang="fr"):
         with self.lock:
             return {"jeux": sorted(self.games), "plugin": dict(self.plugin),
-                    "preparation": {g: dict(v) for g, v in self.prep.items()},
-                    "version": VERSION, "maj": self.updater.etat()}
+                    "preparation": {g: {**v, "etape": langue.tr(lang, v.get("etape", ""))} for g, v in self.prep.items()},
+                    "version": VERSION, "maj": self.updater.etat(lang)}
 
     def action(self, act, d):
         if act == "ouvrir_ecran":  # écran secondaire : la page du GPS dans le navigateur de ce PC (localhost : rien à accepter)

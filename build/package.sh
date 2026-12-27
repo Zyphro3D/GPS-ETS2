@@ -16,7 +16,7 @@ mkdir -p "$PKG/app" "$PKG/plugin"
 python3 -c "import zipfile,sys;zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$EMBED" "$PKG/python"
 # chemins de l'interpréteur embarqué (relatifs à python\) : le dossier du script n'y est pas ajouté d'office
 printf 'python312.zip\n.\n..\\app\nimport site\n' > "$PKG/python/python312._pth"
-cp "$ROOT"/app/{launcher,server,telemetry,build_map,hashfs,mapread,dlc_guards,mods,diagnostic,pairing,tlscert,qr,gps,rapport,version,update,ed25519}.py "$ROOT"/app/{gps,pair,pc}.html "$ROOT"/app/{minimap,lieux}.js "$PKG/app/"
+cp "$ROOT"/app/{launcher,server,telemetry,build_map,hashfs,mapread,dlc_guards,mods,diagnostic,pairing,tlscert,qr,gps,rapport,version,langue,update,ed25519}.py "$ROOT"/app/{gps,pair,pc}.html "$ROOT"/app/{minimap,lieux}.js "$PKG/app/"
 # Aucun module oublié : un import de l'appli qui manque au paquet ne se voit qu'au lancement chez le
 # joueur (rapport.py avait été oublié le 21/12/2026). On relit les imports des fichiers copiés.
 python3 - "$ROOT/app" "$PKG/app" <<'PYEOF'

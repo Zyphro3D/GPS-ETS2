@@ -55,6 +55,9 @@ def creer_cle():
     print(f"clé privée : {CLE} (0600), à sauvegarder ; clé publique écrite dans app/version.py")
 
 
+EN = "EN : "   # une ligne « - EN : … » du CHANGELOG va dans les notes montrées en anglais
+
+
 def notes(version, texte):
     m = re.search(rf"^## {re.escape(version)}\b.*?\n(.*?)(?=^## |\Z)", texte, re.M | re.S)
     return [x[2:].strip() for x in m.group(1).splitlines() if x.startswith("- ")] if m else []
@@ -64,7 +67,7 @@ def signer(zip_, version, lignes, k, dest):
     """écrit maj.json et maj.json.sig à côté du zip."""
     with open(zip_, "rb") as f:
         data = f.read()
-    raw = json.dumps({"app": "zgps", "version": version, "date": time.strftime("%Y-%m-%d"), "notes": lignes,
+    raw = json.dumps({"app": "zgps", "version": version, "date": time.strftime("%Y-%m-%d"), "notes": [x for x in lignes if not x.startswith(EN)], "notes_en": [x[len(EN):] for x in lignes if x.startswith(EN)],
                       "zip": {"nom": os.path.basename(zip_), "taille": len(data), "sha256": hashlib.sha256(data).hexdigest()}},
                      ensure_ascii=False, indent=1).encode("utf-8")
     sig = b64(k.sign(raw))

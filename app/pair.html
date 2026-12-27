@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>GPS Zyphro · connexion</title>
+<title>⟦GPS Zyphro · connexion⟧</title>
 <style>
 html,body{margin:0;min-height:100%;background:#16202b;color:#e8eef5;font-family:Rajdhani,system-ui,sans-serif}
 main{box-sizing:border-box;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;padding:max(1.5rem,env(safe-area-inset-top)) 1.5rem 2rem;text-align:center}
@@ -31,18 +31,18 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <img class="logo" src="/icon.png" alt="">
   <h1>GPS Zyphro</h1>
   <section id="ask" hidden>
-    <p>Tape le code à 6 chiffres affiché sous le QR code, sur le PC du jeu.</p>
+    <p>⟦Tape le code à 6 chiffres affiché sous le QR code, sur le PC du jeu.⟧</p>
     <form id="f" style="display:flex;flex-direction:column;align-items:center;gap:1rem;margin-top:1rem">
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" aria-label="Code à 6 chiffres" required>
-      <button type="submit">Valider</button>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" aria-label="⟦Code à 6 chiffres⟧" required>
+      <button type="submit">⟦Valider⟧</button>
     </form>
   </section>
   <section id="confirm" hidden>
-    <p>Sur le PC, vérifie que ce code s'affiche aussi, puis clique <b>Autoriser</b>.</p>
+    <p>⟦Sur le PC, vérifie que ce code s'affiche aussi, puis clique <b>Autoriser</b>.⟧</p>
     <div class="code" id="cc" aria-live="polite"></div>
-    <p class="small dots" id="wait">En attente du PC</p>
+    <p class="small dots" id="wait">⟦En attente du PC⟧</p>
   </section>
-  <section id="done" hidden><p>Appareil autorisé. Ouverture du GPS…</p></section>
+  <section id="done" hidden><p>⟦Appareil autorisé. Ouverture du GPS…⟧</p></section>
   <p class="err" id="err" role="alert"></p>
 </main>
 <script>
@@ -53,14 +53,14 @@ function show(id){['ask','confirm','done'].forEach(function(s){$(s).hidden=s!==i
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json().then(function(j){j._s=r.status;return j})})}
 function start(b){$('err').textContent='';post('/api/pair',b).then(function(j){
   if(j._s===200){$('cc').textContent=j.confirm.slice(0,3)+' '+j.confirm.slice(3);show('confirm');poll(j.rid,j.secret)}
-  else{show('ask');$('err').textContent=j._s===429?'Trop d’essais : réessaie dans '+Math.ceil((j.attendre||60)/60)+' min.':'Code ou QR code expiré : scanne à nouveau le QR code du PC, ou tape le code.';$('code').focus()}
- }).catch(function(){$('err').textContent='Le PC ne répond pas. Le GPS est-il lancé, et le téléphone sur le même Wi-Fi ?';show('ask')})}
+  else{show('ask');$('err').textContent=j._s===429?'⟦Trop d’essais : réessaie dans ⟧'+Math.ceil((j.attendre||60)/60)+' min.':'⟦Code ou QR code expiré : scanne à nouveau le QR code du PC, ou tape le code.⟧';$('code').focus()}
+ }).catch(function(){$('err').textContent='⟦Le PC ne répond pas. Le GPS est-il lancé, et le téléphone sur le même Wi-Fi ?⟧';show('ask')})}
 function poll(rid,secret){post('/api/pair/wait',{rid:rid,secret:secret}).then(function(j){
   if(j.etat==='ok'){show('done');location.replace('/');return}
   if(j.etat==='attente'){setTimeout(function(){poll(rid,secret)},1200);return}
-  show('ask');$('err').textContent=j.etat==='refusee'?'Demande refusée sur le PC.':'Demande expirée : recommence.'
+  show('ask');$('err').textContent=j.etat==='refusee'?'⟦Demande refusée sur le PC.⟧':'⟦Demande expirée : recommence.⟧'
  }).catch(function(){setTimeout(function(){poll(rid,secret)},2500)})}
-$('f').addEventListener('submit',function(e){e.preventDefault();var c=$('code').value.replace(/\D/g,'');if(c.length!==6){$('err').textContent='Le code a 6 chiffres.';return}start({code:c})});
+$('f').addEventListener('submit',function(e){e.preventDefault();var c=$('code').value.replace(/\D/g,'');if(c.length!==6){$('err').textContent='⟦Le code a 6 chiffres.⟧';return}start({code:c})});
 if(token)start({t:token});else{show('ask');$('code').focus()}
 })();
 </script>
