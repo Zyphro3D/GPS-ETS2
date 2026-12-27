@@ -1,6 +1,6 @@
 # Versions
 
-## Prochaine version
+## 0.9.0
 
 - **Interface en anglais** : la page du PC, le téléphone, la voix et la fenêtre du GPS existent maintenant en français et en anglais. Le GPS suit la langue du navigateur de chaque appareil ; un choix « Langue » sur la page du PC permet de la fixer.
 - EN : **English interface**: the PC page, the phone, the voice and the GPS window are now available in French and in English. The GPS follows the browser language of each device; a “Language” choice on the PC page lets you set it.
